@@ -1,0 +1,15 @@
+{
+  ".url": {
+    "long-password-note.main": {
+      "title": "龙密记",
+      "icon": "images/icon-{0}.png",
+      "type": "iframe",
+      "protocol": "http",
+      "port": "",
+      "url": "/app/long-password-note/",
+      "allUsers": true,
+      "gatewaySocket": "long-password-note.sock",
+      "gatewayPrefix": "/app/long-password-note"
+    }
+  }
+}

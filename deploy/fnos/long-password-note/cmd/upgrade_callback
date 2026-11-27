@@ -1,0 +1,13 @@
+#!/bin/bash
+
+### This script is called after the user upgrades the application.
+
+APPDEST="${TRIM_APPDEST:-$(cd "$(dirname "$0")/.." && pwd)}"
+VAR_DIR="${TRIM_PKGVAR:-${APPDEST}/var}"
+
+# 升级会替换 app/ 下的文件，需要重新赋权；数据目录保持原样不动
+chmod +x "${APPDEST}/runtime/node" 2>/dev/null || true
+chmod +x "${APPDEST}/cmd/"* 2>/dev/null || true
+mkdir -p "${VAR_DIR}/data" "${VAR_DIR}/backups" 2>/dev/null || true
+
+exit 0

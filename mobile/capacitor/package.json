@@ -1,0 +1,21 @@
+{
+  "name": "long-password-note-mobile",
+  "version": "1.2.23",
+  "private": true,
+  "type": "module",
+  "description": "龙密记 · Android / iOS 外壳（Capacitor）",
+  "scripts": {
+    "web": "npm --prefix ../.. run build",
+    "sync": "npm run web && cap sync",
+    "add:android": "cap add android",
+    "open:android": "cap open android",
+    "build:android": "npm run sync && cap build android"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0"
+  }
+}

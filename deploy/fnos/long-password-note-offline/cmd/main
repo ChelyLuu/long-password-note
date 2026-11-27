@@ -1,0 +1,90 @@
+#!/bin/bash
+# 龙密记 · 飞牛应用（离线内置镜像版）生命周期入口
+# 采用原生应用形态自行管理容器（不使用 docker-project，避免系统在镜像导入前 compose up）：
+#   start  -> 本地无镜像则 docker load 内置 tar，然后 docker run
+#   stop   -> docker rm -f
+#   status -> 0 = 运行中，3 = 未运行
+# 注意：config/privilege 必须以 root 运行并加入 docker 组，否则无法访问 /var/run/docker.sock。
+set -u
+
+APP_NAME="long-password-note"
+CONTAINER_NAME="long-password-note"
+IMAGE="long-password-note:1.2.23"
+LOG="${TRIM_TEMP_LOGFILE:-/dev/null}"
+
+APPDEST="${TRIM_APPDEST:-$(cd "$(dirname "$0")" && pwd)}"
+IMAGE_TAR="${APPDEST}/docker/images/long-password-note-image.tar"
+DATA_DIR="${TRIM_PKGVAR:-${APPDEST}/var}/data"
+SERVICE_PORT="${TRIM_SERVICE_PORT:-8787}"
+TZ_VALUE="${AEGIS_TZ:-Asia/Shanghai}"
+SECRET_VALUE="${AEGIS_SECRET:-}"
+
+log() { echo "[lpn] $*" >> "$LOG" 2>/dev/null || true; }
+fail() { echo "[lpn] $*" > "$LOG" 2>/dev/null || true; exit 1; }
+image_present() { docker image inspect "$IMAGE" >/dev/null 2>&1; }
+is_running() { docker inspect -f '{{.State.Status}}' "$CONTAINER_NAME" 2>/dev/null | grep -q '^running$'; }
+docker_ok() {
+  if ! command -v docker >/dev/null 2>&1; then
+    fail "系统未找到 docker 命令，请确认已在飞牛中启用 Docker 服务"
+  fi
+  if ! docker info >/dev/null 2>&1; then
+    fail "无法连接 Docker 服务（/var/run/docker.sock）。请在「应用设置 → 权限」中勾选 Docker 访问，或确认本应用以 root 运行后重新启动"
+  fi
+}
+
+case "$1" in
+  start)
+    docker_ok
+    mkdir -p "$DATA_DIR" 2>/dev/null || true
+    # 容器内以非 root 用户运行，放宽数据目录权限避免挂载后无法写入
+    chmod 777 "$DATA_DIR" 2>/dev/null || true
+
+    if ! image_present; then
+      [ -f "$IMAGE_TAR" ] || fail "未找到内置镜像 tar：$IMAGE_TAR，且本地不存在 $IMAGE"
+      log "导入内置镜像：$IMAGE_TAR"
+      docker load -i "$IMAGE_TAR" >> "$LOG" 2>&1 || fail "docker load 失败"
+      image_present || fail "镜像导入后仍未找到 $IMAGE"
+    else
+      log "镜像 $IMAGE 已存在，跳过导入"
+    fi
+
+    if is_running; then
+      log "容器已在运行"
+      exit 0
+    fi
+    # 清掉同名残留容器（停止/异常退出/升级场景），保证幂等
+    if docker inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
+      docker rm -f "$CONTAINER_NAME" >> "$LOG" 2>&1 || true
+    fi
+
+    docker run -d \
+      --name "$CONTAINER_NAME" \
+      --restart unless-stopped \
+      -p "${SERVICE_PORT}:8787" \
+      -e NODE_ENV=production \
+      -e PORT=8787 \
+      -e HOST=0.0.0.0 \
+      -e AEGIS_DATA_DIR=/app/data \
+      -e "AEGIS_SECRET=${SECRET_VALUE}" \
+      -e "TZ=${TZ_VALUE}" \
+      -v "${DATA_DIR}:/app/data" \
+      "$IMAGE" >> "$LOG" 2>&1 || fail "docker run 启动容器失败"
+
+    sleep 2
+    is_running || fail "容器未成功运行，请用 SSH 执行 docker logs $CONTAINER_NAME 查看原因"
+    log "启动完成：http://127.0.0.1:${SERVICE_PORT}"
+    exit 0
+    ;;
+  stop)
+    docker rm -f "$CONTAINER_NAME" >> "$LOG" 2>&1 || true
+    exit 0
+    ;;
+  status)
+    if is_running; then exit 0; fi
+    exit 3
+    ;;
+  *)
+    echo "Unknown command: $1" > "$LOG"
+    exit 1
+    ;;
+esac

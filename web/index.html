@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-density="comfortable">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#6366f1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="龙密记 · 跨平台密码、笔记、记账一体化管理" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/brand/logo-a.svg" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <title>龙密记</title>
+    <script>
+      // 每次页面加载都清除旧版本持久化的登录令牌，确保必须重新输入密码。
+      // 放在入口 HTML 中，即使 Service Worker 命中了缓存的旧脚本也不会被绕过。
+      try { localStorage.removeItem('aegis.token'); } catch (e) { }
+      // 首屏先落主题，避免 Vue 挂载前闪白；飞牛 iframe 的宿主主题由运行时 SDK 异步校正。
+      (function () {
+        var root = document.documentElement;
+        var query = null;
+        try { query = new URLSearchParams(location.search).get('theme'); } catch (e) { }
+        var saved = {};
+        try { saved = JSON.parse(localStorage.getItem('aegis.ui') || '{}') || {}; } catch (e) { }
+        var embedded = true;
+        try { embedded = window.parent !== window; } catch (e) { }
+        // 飞牛手机 App 是顶层 WebView（不是 iframe），宿主主题缓存同样要在首屏生效。
+        // 鸿蒙 App 不是飞牛宿主，其 prefers-color-scheme 跟随原生 colorMode，
+        // 不能读 aegis.hostTheme（残留值会让系统浅色时 App 仍显示深色）。
+        var inHost = embedded || /FNAppVer|FNAppType|FNOS|Fnnas|fnnas/i.test(navigator.userAgent)
+          || !!(window.flutter_inappwebview || window.flutterInAppWebView || window.Capacitor);
+        var host = null;
+        if (inHost) { try { host = localStorage.getItem('aegis.hostTheme'); } catch (e) { } }
+        var osDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var sysTheme = (query === 'dark' || query === 'light') ? query
+          : (host === 'dark' || host === 'light') ? host : (osDark ? 'dark' : 'light');
+        var theme = (saved.theme === 'dark' || saved.theme === 'light') ? saved.theme : sysTheme;
+        root.setAttribute('data-theme', theme);
+        root.setAttribute('data-system-theme', sysTheme);
+        root.style.colorScheme = theme;
+        // 密度同样要在首屏恢复，避免 compact 用户刷新后先按舒适渲染再跳变
+        root.setAttribute('data-density', saved.density === 'compact' ? 'compact' : 'comfortable');
+      })();
+    </script>
+    <style>
+      html,body{margin:0;height:100%}
+      body{background:linear-gradient(158deg,#fafbff 0%,#f4f6fc 44%,#edf0fa 100%);color:#171a23;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif}
+      #boot{position:fixed;inset:0;display:grid;place-items:center;gap:14px;align-content:center;background:inherit;color:inherit;z-index:9999}
+      #boot .mark{width:56px;height:56px;border-radius:16px;box-shadow:0 12px 32px rgba(99,102,241,.32)}
+      #boot .bar{width:120px;height:4px;border-radius:4px;background:rgba(128,136,160,.22);overflow:hidden}
+      #boot .bar::after{content:"";display:block;width:40%;height:100%;border-radius:4px;background:#6366f1;animation:ld 1.1s ease-in-out infinite}
+      @keyframes ld{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+      @media(prefers-color-scheme:dark){body{background:linear-gradient(158deg,#111421 0%,#0d101a 44%,#0a0d16 100%);color:#e9ebf2}}
+      html[data-theme='dark'] body{background:linear-gradient(158deg,#111421 0%,#0d101a 44%,#0a0d16 100%);color:#e9ebf2}
+      html[data-theme='light'] body{background:linear-gradient(158deg,#fafbff 0%,#f4f6fc 44%,#edf0fa 100%);color:#171a23}
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="boot"><img class="mark" src="/brand/logo-a.svg" alt="龙密记" /><div class="bar"></div></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

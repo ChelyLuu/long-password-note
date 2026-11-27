@@ -1,0 +1,11 @@
+{
+  "modelVersion": "5.0.0",
+  "name": "long-password-note",
+  "version": "1.2.23",
+  "description": "龙密记 HarmonyOS ArkWeb 外壳",
+  "main": "",
+  "author": "Long Password Note",
+  "license": "MIT",
+  "dependencies": {},
+  "devDependencies": {}
+}

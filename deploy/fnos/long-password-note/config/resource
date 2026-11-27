@@ -1,0 +1,18 @@
+{
+  "data-share": {
+    "shares": [
+      {
+        "name": "long-password-note",
+        "permission": {
+          "rw": ["long-password-note"]
+        }
+      },
+      {
+        "name": "long-password-note/backup",
+        "permission": {
+          "rw": ["long-password-note"]
+        }
+      }
+    ]
+  }
+}

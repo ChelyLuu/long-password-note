@@ -1,0 +1,203 @@
+#!/bin/bash
+# 龙密记 · 飞牛 fnOS 原生服务端应用生命周期入口
+# 参考 fnpack create <app> -t native 的进程管理模式：
+#   start  -> 用包内 Linux x64 Node 运行时直接拉起 server/src/index.js
+#   stop   -> TERM / KILL PID，触发后端优雅落盘
+#   status -> 0 = 运行中，3 = 未运行
+# 数据（store.aegis / secret.key / 备份）全部落在 TRIM_PKGVAR，不依赖 Docker。
+set -u
+
+APPDEST="${TRIM_APPDEST:-$(cd "$(dirname "$0")/.." && pwd)}"
+VAR_DIR="${TRIM_PKGVAR:-${APPDEST}/var}"
+DATA_DIR="${VAR_DIR}/data"
+
+# 默认备份目录：优先使用飞牛 data-share「应用文件/long-password-note/backup」
+# （config/resource 声明，TRIM_DATA_SHARE_PATHS 注入真实绝对路径）；
+# 未声明共享目录时回退到应用私有目录 ${TRIM_PKGVAR}/backups。
+resolve_backup_dir() {
+    local shares=() s first="" candidate=""
+    IFS=':' read -r -a shares <<< "${TRIM_DATA_SHARE_PATHS:-${AEGIS_DATA_SHARE_PATHS:-}}"
+    for s in "${shares[@]}"; do
+        [ -n "${s}" ] || continue
+        [ -n "${first}" ] || first="${s%/}"
+        case "${s%/}" in
+            */long-password-note/backup|*/backup) candidate="${s%/}"; break ;;
+        esac
+    done
+    [ -n "${candidate}" ] || { [ -n "${first}" ] && candidate="${first}/backup"; }
+    # 共享目录不可写时回退到应用私有目录，避免默认备份目标失效
+    if [ -n "${candidate}" ] && mkdir -p "${candidate}" 2>/dev/null && [ -w "${candidate}" ]; then
+        printf '%s' "${candidate}"
+        return 0
+    fi
+    printf '%s' "${VAR_DIR}/backups"
+}
+BACKUP_DIR="$(resolve_backup_dir)"
+RUNTIME="${APPDEST}/runtime/node"
+SERVER="${APPDEST}/server/src/index.js"
+LOG_FILE="${VAR_DIR}/info.log"
+PID_FILE="${VAR_DIR}/app.pid"
+STOP_FLAG="${VAR_DIR}/.stop-flag"
+PORT_VALUE="${TRIM_SERVICE_PORT:-8787}"
+
+# 飞牛桌面 / 手机 App 走桌面网关（ui/config 的 gatewaySocket）：网关连接
+# 应用目录下的 Unix socket，把 /app/long-password-note/ 原样转发进来。
+# socket 必须与 ui/ 同目录（TRIM_APPDEST），布局异常时回退到父目录再到 /run。
+SOCK_DIR="${APPDEST}"
+if [ ! -d "${SOCK_DIR}/ui" ]; then
+    SOCK_DIR="$(dirname "${APPDEST}")"
+fi
+if [ ! -w "${SOCK_DIR}" ]; then
+    SOCK_DIR="/run/long-password-note"
+    mkdir -p "${SOCK_DIR}" 2>/dev/null || true
+fi
+GATEWAY_SOCK="${SOCK_DIR}/long-password-note.sock"
+
+log_msg() { echo "$(date '+%Y-%m-%d %H:%M:%S') - $*" >> "${LOG_FILE}" 2>/dev/null || true; }
+
+check_process() {
+    local pid="$1"
+    [ -n "${pid}" ] || return 1
+    kill -0 "${pid}" 2>/dev/null
+}
+
+status() {
+    if [ -r "${PID_FILE}" ]; then
+        local pid
+        pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+        if check_process "${pid}"; then
+            return 0
+        fi
+        rm -f "${PID_FILE}" 2>/dev/null || true
+    fi
+    return 1
+}
+
+# Windows 打包后包内文件可能丢失可执行位：优先使用 install_callback 已赋权的运行时，
+# 否则复制到应用数据目录（应用专用用户必定可写）后再赋权。
+resolve_runtime() {
+    if [ -x "${RUNTIME}" ]; then
+        printf '%s' "${RUNTIME}"
+        return 0
+    fi
+    local local_bin="${VAR_DIR}/runtime/node"
+    if [ ! -x "${local_bin}" ]; then
+        mkdir -p "${VAR_DIR}/runtime" 2>/dev/null || return 1
+        cp "${RUNTIME}" "${local_bin}" 2>/dev/null || return 1
+        chmod +x "${local_bin}" 2>/dev/null || return 1
+    fi
+    printf '%s' "${local_bin}"
+}
+
+start_process() {
+    if status; then
+        log_msg "后端已在运行，跳过启动"
+        return 0
+    fi
+    mkdir -p "${VAR_DIR}" "${DATA_DIR}" "${BACKUP_DIR}" 2>/dev/null || true
+
+    local node_bin
+    node_bin="$(resolve_runtime)" || { log_msg "内置 Node 运行时不可用：${RUNTIME}"; return 1; }
+    if [ ! -f "${SERVER}" ]; then
+        log_msg "缺少后端入口：${SERVER}"
+        return 1
+    fi
+
+    export NODE_ENV=production
+    export HOST=0.0.0.0
+    export PORT="${PORT_VALUE}"
+    export AEGIS_PORT="${PORT_VALUE}"
+    export AEGIS_DATA_DIR="${DATA_DIR}"
+    export AEGIS_BACKUP_DIR="${BACKUP_DIR}"
+    # 备份目标候选：飞牛「应用设置 → 授权目录」与 data-share 共享目录，
+    # 以及可选的显式候选（多个路径用 : 分隔）。Linux/Docker 下后端还会自动枚举挂载点。
+    export AEGIS_AUTHORIZED_PATHS="${TRIM_DATA_ACCESSIBLE_PATHS:-${AEGIS_AUTHORIZED_PATHS:-}}"
+    export AEGIS_DATA_SHARE_PATHS="${TRIM_DATA_SHARE_PATHS:-${AEGIS_DATA_SHARE_PATHS:-}}"
+    export AEGIS_BACKUP_CANDIDATES="${AEGIS_BACKUP_CANDIDATES:-}"
+    # 不设置 AEGIS_CORS：后端默认回显请求 Origin（通配符 * 不兼容带凭据的跨域请求）
+    export AEGIS_GATEWAY_SOCK="${GATEWAY_SOCK}"
+    export TZ="${AEGIS_TZ:-Asia/Shanghai}"
+    export AEGIS_SECRET="${AEGIS_SECRET:-}"
+
+    log_msg "启动后端 port=${PORT_VALUE} sock=${GATEWAY_SOCK} data=${DATA_DIR} backup=${BACKUP_DIR} runtime=${node_bin}"
+    rm -f "${STOP_FLAG}" 2>/dev/null || true
+    # 看门狗子进程：后端异常退出时自动拉起（间隔 2 秒退避）；手动 stop 先写 STOP_FLAG
+    # 阻止重启循环。PID 文件由看门狗写入，始终指向当前后端进程。
+    (
+        while :; do
+            "${node_bin}" "${SERVER}" </dev/null >> "${LOG_FILE}" 2>&1 &
+            printf '%s' "$!" > "${PID_FILE}"
+            wait "$!"
+            if [ -f "${STOP_FLAG}" ]; then break; fi
+            log_msg "后端进程异常退出，2 秒后自动重启"
+            sleep 2
+        done
+    ) </dev/null >/dev/null 2>&1 &
+
+    # 端口占用 / 运行时架构不匹配会在 1 秒内退出，据此判定启动是否成功
+    local i=0
+    while [ $i -lt 5 ]; do
+        if [ -r "${PID_FILE}" ]; then
+            local pid
+            pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+            if check_process "${pid}"; then
+                log_msg "后端已启动 pid=${pid} http://127.0.0.1:${PORT_VALUE}/"
+                return 0
+            fi
+        fi
+        sleep 1
+        i=$((i + 1))
+    done
+    log_msg "后端进程启动失败（5 秒内未稳定运行），详见 ${LOG_FILE}"
+    rm -f "${PID_FILE}" 2>/dev/null || true
+    return 1
+}
+
+stop_process() {
+    log_msg "停止后端"
+    # 先写停止标记：看门狗在后端退出后检查该标记，避免停止后被自动拉起
+    : > "${STOP_FLAG}" 2>/dev/null || true
+    if [ -r "${PID_FILE}" ]; then
+        local pid
+        pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+        if check_process "${pid}"; then
+            kill -TERM "${pid}" 2>/dev/null || true
+            local count=0
+            while check_process "${pid}" && [ $count -lt 10 ]; do
+                sleep 1
+                count=$((count + 1))
+            done
+            if check_process "${pid}"; then
+                log_msg "TERM 超时，发送 KILL 到 PID ${pid}"
+                kill -KILL "${pid}" 2>/dev/null || true
+                sleep 1
+            fi
+        fi
+        rm -f "${PID_FILE}" 2>/dev/null || true
+    fi
+    return 0
+}
+
+case "${1:-}" in
+start)
+    start_process || exit 1
+    ;;
+stop)
+    stop_process
+    ;;
+restart)
+    stop_process
+    sleep 1
+    start_process || exit 1
+    ;;
+status)
+    if status; then exit 0; fi
+    exit 3
+    ;;
+*)
+    echo "Unknown command: ${1:-}" >> "${LOG_FILE}" 2>/dev/null || true
+    exit 1
+    ;;
+esac
+
+exit 0

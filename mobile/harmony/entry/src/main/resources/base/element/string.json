@@ -1,0 +1,10 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "龙密记主模块" },
+    { "name": "EntryAbility_desc", "value": "密码 · 笔记 · 记账" },
+    { "name": "EntryAbility_label", "value": "龙密记" },
+    { "name": "internet_reason", "value": "连接自建 Long Password Note 服务器以同步密码、笔记与账本数据" },
+    { "name": "biometric_reason", "value": "验证本机指纹或人脸，以启用生物解锁" },
+    { "name": "keep_background_reason", "value": "退到后台后继续保持与自建服务器的实时连接，以便及时推送备忘提醒" }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "龙密记 · 密码 / 笔记 / 记账",
+  "short_name": "龙密记",
+  "description": "一套界面，管理密码、笔记与账本；私有部署，数据自主可控。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fafbff",
+  "theme_color": "#6366f1",
+  "lang": "zh-CN",
+  "categories": ["productivity", "finance", "utilities"],
+  "icons": [
+    { "src": "./icons/icon-64.png", "sizes": "64x64", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./icons/icon-256.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "密码库", "short_name": "密码", "url": "./#/user/vault", "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "记一笔", "short_name": "记账", "url": "./#/user/ledger", "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "新建笔记", "short_name": "笔记", "url": "./#/user/notes", "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

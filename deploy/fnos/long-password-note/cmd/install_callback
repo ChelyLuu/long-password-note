@@ -1,0 +1,13 @@
+#!/bin/bash
+
+### This script is called after the user installs the application.
+
+APPDEST="${TRIM_APPDEST:-$(cd "$(dirname "$0")/.." && pwd)}"
+VAR_DIR="${TRIM_PKGVAR:-${APPDEST}/var}"
+
+# Windows 打包不保留可执行位：安装期以系统权限给内置 Node 运行时与生命周期脚本赋权
+chmod +x "${APPDEST}/runtime/node" 2>/dev/null || true
+chmod +x "${APPDEST}/cmd/"* 2>/dev/null || true
+mkdir -p "${VAR_DIR}/data" "${VAR_DIR}/backups" 2>/dev/null || true
+
+exit 0

@@ -1,0 +1,27 @@
+{
+  "name": "long-password-note",
+  "version": "1.2.23",
+  "private": true,
+  "description": "龙密记 - 跨平台密码 / 笔记 / 记账一体化管理软件",
+  "type": "module",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "node server/src/index.js",
+    "dev:web": "npm run dev -w web",
+    "build": "npm run build -w web",
+    "typecheck": "npm run typecheck -w web",
+    "start": "node server/src/index.js",
+    "icons": "node scripts/gen-icons.mjs",
+    "prepare:node": "node scripts/prepare-node-linux.mjs",
+    "version:sync": "node scripts/sync-version.mjs",
+    "sync:harmony": "node scripts/sync-harmony-web.mjs",
+    "pack:fpk": "node scripts/sync-version.mjs && node scripts/build-fnos.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,44 @@
+node_modules/
+dist/
+data/
+data-container-test/
+.playwright-cli/
+*.fpk
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.local
+web/dist/
+deploy/fnos/**/app/ui/images/*.png
+!deploy/fnos/**/app/ui/images/.gitkeep
+*.tsbuildinfo
+
+# HarmonyOS 构建产物
+mobile/harmony/.hvigor/
+mobile/harmony/build/
+mobile/harmony/entry/build/
+mobile/harmony/entry/.cxx/
+mobile/harmony/oh_modules/
+mobile/harmony/local.properties
+
+# 桌面端 Rust / Tauri 构建产物（体积可达数 GB）
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+
+# 鸿蒙 Web 资源为构建产物，由 scripts/sync-harmony-web.mjs 生成
+mobile/harmony/entry/src/main/resources/rawfile/web/
+
+# 签名与证书材料（绝不入库）
+signature/
+**/*.p12
+**/*.csr
+**/*.cer
+**/*.p7b
+**/*.keystore
+**/*.jks
+**/*.pem
+**/*.key
+
+# 构建缓存
+.hvigor/

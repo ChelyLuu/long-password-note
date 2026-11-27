@@ -1,0 +1,27 @@
+[package]
+name = "long-password-note"
+version = "1.2.23"
+description = "Long Password Note desktop shell"
+authors = ["Long Password Note"]
+edition = "2021"
+rust-version = "1.77.2"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-shell = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = ["Security_Credentials_UI", "Foundation", "Win32_System_WinRT"] }
+windows-future = "0.2"
+# 自建 os_notify 命令需要直接控制 toast 的 AppUserModelID（插件的 JS 接口在 target 目录下会跳过它）
+notify-rust = "4"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

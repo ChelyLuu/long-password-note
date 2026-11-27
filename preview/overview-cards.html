@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>概览页卡片优化 · 方案预览</title>
+<style>
+  /* ================= 预览页自身主题 ================= */
+  :root {
+    --bg: #f4f6fc; --surface: #ffffff; --surface-2: #f7f8fc; --surface-3: #eef0f8;
+    --border: #e3e6f0; --border-strong: #cdd2e2;
+    --text: #171a23; --text-2: #5b6274; --text-3: #9299ab;
+    --accent: #6366f1; --on-accent: #fff;
+    --green: #059669; --red: #e11d48; --amber: #d97706; --blue: #0284c7;
+    --accent-rgb: 99 102 241; --green-rgb: 5 150 105; --red-rgb: 225 29 72;
+    --amber-rgb: 245 158 11; --blue-rgb: 14 165 233;
+    --shadow-xs: 0 1px 2px rgba(20,24,45,.05);
+    --shadow-sm: 0 6px 18px -8px rgba(20,24,45,.25);
+    --shadow-lg: 0 24px 60px -30px rgba(20,24,45,.5);
+    --r-lg: 14px; --pad: 18px;
+  }
+  [data-theme='dark'] {
+    --bg: #0e111b; --surface: #191c26; --surface-2: #1f2330; --surface-3: #282d3c;
+    --border: #2d3242; --border-strong: #3d4457;
+    --text: #e9ebf2; --text-2: #a4abbe; --text-3: #7c849a;
+    --accent: #818cf8; --on-accent: #14161f;
+    --green: #34d399; --red: #fb7185; --amber: #fbbf24; --blue: #38bdf8;
+    --accent-rgb: 129 140 248; --green-rgb: 52 211 153; --red-rgb: 251 113 133;
+    --amber-rgb: 251 191 36; --blue-rgb: 56 189 248;
+    --shadow-xs: 0 1px 2px rgba(0,0,0,.3);
+    --shadow-sm: 0 8px 22px -10px rgba(0,0,0,.7);
+    --shadow-lg: 0 24px 60px -30px rgba(0,0,0,.9);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 34px 20px 72px; min-height: 100vh;
+    background: linear-gradient(158deg, var(--bg) 0%, var(--surface-2) 100%);
+    color: var(--text); font: 14px/1.6 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    transition: background .25s, color .25s;
+  }
+  .wrap { max-width: 1440px; margin: 0 auto; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border: 1px solid var(--border);
+    border-radius: 999px; background: var(--surface); color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .1em; }
+  h1 { margin: 16px 0 8px; font-size: clamp(23px, 3.4vw, 32px); font-weight: 780; letter-spacing: -.8px; line-height: 1.25; }
+  .lead { margin: 0; max-width: 900px; color: var(--text-2); font-size: 13.5px; }
+  .lead code { padding: 2px 6px; border-radius: 6px; background: var(--surface-3); font: 12px ui-monospace, Consolas, monospace; }
+
+  /* ================= 控制面板 ================= */
+  .panel { margin-top: 26px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-xs); }
+  .panel-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .panel-row + .panel-row { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border); }
+  .panel-label { flex: none; width: 76px; font-size: 11.5px; font-weight: 700; color: var(--text-3); letter-spacing: .04em; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text-2);
+    font-size: 12.5px; font-weight: 620; cursor: pointer; transition: .16s; white-space: nowrap; }
+  .chip:hover { border-color: var(--accent); color: var(--text); }
+  .chip.active { border-color: var(--accent); background: rgb(var(--accent-rgb) / .12); color: var(--accent); }
+  .chip .num { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 6px;
+    background: var(--surface-3); color: var(--text-3); font-size: 10px; font-weight: 800; }
+  .chip.active .num { background: var(--accent); color: var(--on-accent); }
+  .chip.combo { border-style: dashed; }
+  .chip.combo.active { border-style: solid; background: rgb(var(--green-rgb) / .14); border-color: var(--green); color: var(--green); }
+  .chip.combo.active .num { background: var(--green); color: #fff; }
+  .seg { display: inline-flex; padding: 3px; gap: 3px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface-2); }
+  .seg button { height: 28px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2);
+    font-size: 12px; font-weight: 620; cursor: pointer; transition: .16s; white-space: nowrap; }
+  .seg button:hover { color: var(--text); }
+  .seg button.active { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-xs); }
+  .switch { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--text-2); cursor: pointer; }
+  .switch input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  .hintline { margin-top: 10px; color: var(--text-3); font-size: 11.5px; }
+
+  /* ================= 方案说明 ================= */
+  .plan-info { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; margin-top: 18px; }
+  .info-card { padding: 16px 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-xs); }
+  .info-card h2 { margin: 0 0 6px; font-size: 17px; font-weight: 750; letter-spacing: -.3px; }
+  .info-card .sub { margin: 0 0 12px; color: var(--text-2); font-size: 12.5px; }
+  .info-card ul { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 12.5px; }
+  .info-card li + li { margin-top: 5px; }
+  .meta { display: grid; grid-template-columns: 62px 1fr; gap: 7px 10px; font-size: 12px; }
+  .meta dt { color: var(--text-3); font-weight: 650; }
+  .meta dd { margin: 0; color: var(--text-2); }
+  .meta code { padding: 1px 5px; border-radius: 5px; background: var(--surface-3); font: 11px ui-monospace, Consolas, monospace; }
+  .tagline { display: inline-block; margin-bottom: 10px; padding: 3px 9px; border-radius: 7px;
+    background: rgb(var(--accent-rgb) / .12); color: var(--accent); font-size: 11px; font-weight: 700; }
+  .tagline.cost-low { background: rgb(var(--green-rgb) / .14); color: var(--green); }
+  .tagline.cost-mid { background: rgb(var(--amber-rgb) / .16); color: var(--amber); }
+  .tagline.cost-high { background: rgb(var(--red-rgb) / .13); color: var(--red); }
+
+  /* ================= 舞台 / 设备 ================= */
+  .stage { display: flex; justify-content: center; align-items: flex-start; gap: 22px; margin-top: 22px; overflow-x: auto; padding: 4px 2px 18px; }
+  .device-slot { flex: none; }
+  .slot-cap { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; font-size: 11.5px; font-weight: 700; color: var(--text-3); }
+  .slot-cap i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
+  .slot-cap.new i { background: var(--accent); }
+  .device {
+    width: var(--dw, 390px); border: 1px solid var(--border-strong); border-radius: 18px; overflow: hidden;
+    background: var(--bg); box-shadow: var(--shadow-lg); color: var(--text);
+  }
+  .device.w-mobile { --dw: 390px; }
+  .device.w-narrow { --dw: 1080px; }
+  .device.w-desktop { --dw: 1320px; }
+  .device-shell { display: flex; flex-direction: column; min-height: 620px; }
+
+  /* 模拟顶栏 */
+  .tb { display: flex; align-items: center; gap: 10px; height: 54px; flex: none; padding: 0 16px;
+    border-bottom: 1px solid var(--border); background: var(--surface); }
+  .tb .bm { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 9px;
+    background: linear-gradient(145deg, #4f46e5, #9333ea); color: #fff; font-size: 13px; font-weight: 800; }
+  .tb .bn { font-size: 13.5px; font-weight: 740; }
+  .tb .sp { flex: 1; }
+  .tb .ib { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--text-2); }
+  .tb .ib svg { width: 17px; height: 17px; }
+  .tb .av { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 9px;
+    background: linear-gradient(145deg, #f59e0b, #ef4444); color: #fff; font-size: 11px; font-weight: 700; }
+  .w-mobile .tb { height: 48px; padding: 0 11px; gap: 7px; }
+  .w-mobile .tb .bn { font-size: 12.5px; }
+  .w-mobile .tb .hide-sm { display: none; }
+
+  /* 内容区 */
+  .ct { flex: 1; padding: 22px clamp(14px, 2.2vw, 30px) 70px; overflow: hidden; }
+  .w-mobile .ct { padding: 16px 14px 84px; }
+  .ph { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .w-mobile .ph { margin-bottom: 16px; }
+  .ph h1 { margin: 0; font-size: 23px; font-weight: 760; letter-spacing: -.7px; }
+  .w-mobile .ph h1 { font-size: 19px; }
+  .ph p { margin: 5px 0 0; color: var(--text-2); font-size: 12.5px; }
+  .w-mobile .ph p { font-size: 11.5px; }
+
+  /* 卡片 / 网格（还原 web/src/styles/app.css） */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-xs); }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px var(--pad); border-bottom: 1px solid var(--border); }
+  .w-mobile .card-head { flex-wrap: wrap; padding: 12px 14px; }
+  .card-head h3 { margin: 0; font-size: 14px; font-weight: 700; }
+  .card-head p { margin: 2px 0 0; color: var(--text-3); font-size: 11px; }
+  .card-body { padding: var(--pad); }
+  .w-mobile .card-body { padding: 14px; }
+  .ghost-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--accent); font-size: 11.5px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+  .ghost-btn:hover { background: rgb(var(--accent-rgb) / .1); }
+  .ghost-btn svg { width: 13px; height: 13px; }
+  .grid-2-1 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+  .w-mobile .grid-2-1, .w-mobile .grid-2, .w-narrow .grid-2-1 { grid-template-columns: minmax(0, 1fr); }
+  .w-mobile .grid-2-1, .w-mobile .grid-2 { gap: 12px; margin-top: 12px; }
+
+  /* 统计卡（还原 .stat） */
+  .stats { display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .w-narrow .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .w-mobile .stats { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .stat { position: relative; overflow: hidden; padding: 18px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r-lg); box-shadow: var(--shadow-xs); transition: .18s; cursor: pointer; }
+  .stat:hover { transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+  .stat::after { content: ''; position: absolute; width: 110px; height: 110px; right: -46px; top: -52px; border-radius: 50%;
+    background: rgb(var(--accent-rgb) / .06); }
+  .stat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .stat-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 11px;
+    background: rgb(var(--accent-rgb) / .12); color: var(--accent); }
+  .stat-icon svg { width: 18px; height: 18px; }
+  .stat-icon.green { background: rgb(var(--green-rgb) / .13); color: var(--green); }
+  .stat-icon.red { background: rgb(var(--red-rgb) / .12); color: var(--red); }
+  .stat-icon.amber { background: rgb(var(--amber-rgb) / .14); color: var(--amber); }
+  .stat-icon.blue { background: rgb(var(--blue-rgb) / .13); color: var(--blue); }
+  .stat-trend { font-size: 10.5px; font-weight: 700; padding: 3px 7px; border-radius: 7px;
+    background: rgb(var(--green-rgb) / .12); color: var(--green); white-space: nowrap; }
+  .stat-trend.down { background: rgb(var(--red-rgb) / .12); color: var(--red); }
+  .stat-value { margin-top: 15px; font-size: 26px; font-weight: 760; letter-spacing: -1px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .stat-label { margin-top: 4px; font-size: 12.5px; color: var(--text-2); }
+  .stat-hint { margin-top: 8px; font-size: 11px; color: var(--text-3); }
+  .w-mobile .stat { padding: 14px; }
+  .w-mobile .stat-value { font-size: 20px; }
+
+  /* 折线图 */
+  .chart-line { width: 100%; height: 148px; display: block; }
+  .w-mobile .chart-line { height: 118px; }
+  .chart-line .grid-line { stroke: var(--border); stroke-width: 1; stroke-dasharray: 4 5; }
+  .chart-line .stroke { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .chart-line .pt { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+  .chart-labels { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; color: var(--text-3); font-size: 10.5px; }
+  .empty-state { display: grid; place-items: center; gap: 8px; height: 148px; color: var(--text-3); font-size: 12px; text-align: center; }
+  .empty-state svg { width: 26px; height: 26px; opacity: .6; }
+
+  /* 快捷操作 */
+  .quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .w-mobile .quick-grid { grid-template-columns: minmax(0, 1fr); }
+  .quick-btn { display: flex; align-items: center; gap: 9px; padding: 11px; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface-2); color: var(--text); text-align: left; font-size: 11.8px; font-weight: 600; cursor: pointer; }
+  .quick-btn svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
+  .divider { height: 1px; margin: 14px 0; background: var(--border); }
+  .callout { display: flex; gap: 9px; padding: 11px 12px; border-radius: 11px;
+    background: rgb(var(--accent-rgb) / .07); color: var(--text-2); font-size: 11.5px; }
+  .callout svg { width: 15px; height: 15px; flex: none; color: var(--accent); }
+
+  /* 列表行 */
+  .list-row { display: flex; align-items: center; gap: 11px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .list-row:last-child { border-bottom: 0; }
+  .lr-main { flex: 1; min-width: 0; }
+  .lr-title { font-size: 12.5px; font-weight: 620; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lr-sub { margin-top: 2px; font-size: 10.8px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vault-logo { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 9px; font-size: 12px; font-weight: 700; }
+  .tag { padding: 2px 7px; border-radius: 6px; background: var(--surface-3); color: var(--text-2); font-size: 10.5px; white-space: nowrap; }
+  .row-arrow { color: var(--text-3); display: grid; place-items: center; }
+  .row-arrow svg { width: 14px; height: 14px; }
+  .clickable-row { cursor: pointer; border-radius: 8px; }
+  .clickable-row:hover { background: var(--surface-2); }
+  .color-bar { width: 5px; height: 30px; border-radius: 4px; flex: none; }
+  .dim { color: var(--text-3); }
+  .fs-11 { font-size: 10.8px; }
+  .nowrap { white-space: nowrap; }
+
+  /* 底部导航（移动端） */
+  .bottom-nav { display: none; }
+  .w-mobile .bottom-nav { display: flex; align-items: center; justify-content: space-around; height: 60px; flex: none;
+    border-top: 1px solid var(--border); background: var(--surface); }
+  .bn-item { display: grid; place-items: center; gap: 3px; flex: 1; color: var(--text-3); font-size: 9.5px; }
+  .bn-item.active { color: var(--accent); font-weight: 700; }
+  .bn-item svg { width: 18px; height: 18px; }
+
+  /* 骨架屏 */
+  .sk { border-radius: 6px; background: linear-gradient(90deg, var(--surface-3) 25%, var(--surface-2) 50%, var(--surface-3) 75%);
+    background-size: 200% 100%; animation: shimmer 1.3s infinite linear; }
+  @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+  /* 改动高亮 */
+  .show-hl .hl { outline: 2px dashed var(--accent); outline-offset: 2px; border-radius: 10px; }
+  .show-hl .stat.hl { outline-offset: -3px; }
+
+  /* ================= 各方案覆盖 ================= */
+  /* 方案 1：移动端 2×2 + 压缩 */
+  .w-mobile.plan-1 .stats, .w-mobile.plan-combo .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .w-mobile.plan-1 .stat, .w-mobile.plan-combo .stat { padding: 12px; }
+  .w-mobile.plan-1 .stat-value, .w-mobile.plan-combo .stat-value { margin-top: 11px; font-size: 20px; }
+  .w-mobile.plan-1 .stat-hint, .w-mobile.plan-combo .stat-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 方案 2：紧凑横排 */
+  .w-mobile.plan-2 .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .plan-2 .stat.compact { display: grid; grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: auto auto;
+    column-gap: 10px; align-items: center; padding: 12px; }
+  .plan-2 .stat.compact .stat-head { grid-column: 1; grid-row: 1 / span 2; }
+  .plan-2 .stat.compact .stat-icon { width: 34px; height: 34px; }
+  .plan-2 .stat.compact .stat-trend { display: none; }
+  .plan-2 .stat.compact .stat-value { grid-column: 2; grid-row: 1; margin: 0; font-size: 18px; letter-spacing: -.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plan-2 .stat.compact .stat-label { grid-column: 2; grid-row: 2; margin: 2px 0 0; font-size: 11px; }
+  .plan-2 .stat.compact .stat-hint { display: none; }
+  .w-desktop.plan-2 .stat.compact { grid-template-columns: 36px minmax(0,1fr); }
+
+  /* 方案 4：装饰色跟随 tone + 主卡强调 */
+  .plan-4 .stat, .plan-combo .stat { --tone-rgb: var(--accent-rgb); }
+  .plan-4 .stat.t-red, .plan-combo .stat.t-red { --tone-rgb: var(--red-rgb); }
+  .plan-4 .stat.t-green, .plan-combo .stat.t-green { --tone-rgb: var(--green-rgb); }
+  .plan-4 .stat.t-blue, .plan-combo .stat.t-blue { --tone-rgb: var(--blue-rgb); }
+  .plan-4 .stat::after, .plan-combo .stat::after { background: rgb(var(--tone-rgb) / .1); }
+  .plan-4 .stat.primary-stat, .plan-combo .stat.primary-stat { border-color: rgb(var(--accent-rgb) / .45);
+    box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / .08), var(--shadow-xs); }
+  .plan-4 .w-mobile .quick-grid, .plan-4 .quick-grid, .plan-combo .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .w-mobile.plan-4 .quick-grid, .w-mobile.plan-combo .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plan-4 .quick-btn:active, .plan-combo .quick-btn:active { transform: scale(.97); }
+  @media (prefers-reduced-motion: reduce) {
+    .plan-4 .stat, .plan-combo .stat, .plan-4 .quick-btn, .plan-combo .quick-btn { transition: none; }
+  }
+
+  /* 方案 5：横向滑动单排 */
+  .plan-5 .stats-swipe { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory;
+    padding-bottom: 4px; scrollbar-width: none; }
+  .plan-5 .stats-swipe::-webkit-scrollbar { display: none; }
+  .plan-5 .stats-swipe .stat { flex: 0 0 72%; scroll-snap-align: start; }
+  .w-mobile.plan-5 .stats-swipe .stat { flex-basis: 78%; }
+  .swipe-dots { display: flex; justify-content: center; gap: 5px; margin-top: 11px; }
+  .swipe-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--surface-3); }
+  .swipe-dots i.on { width: 16px; border-radius: 4px; background: var(--accent); }
+
+  /* 方案 6：结构重排 */
+  .w-mobile.plan-6 .stats, .w-mobile.plan-combo .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .w-mobile.plan-6 .stat { padding: 12px; }
+  .w-mobile.plan-6 .stat-value { margin-top: 10px; font-size: 20px; }
+  .w-mobile.plan-6 .stat-hint { display: none; }
+  .plan-6 .quick-grid, .w-mobile.plan-6 .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tabs { display: flex; gap: 5px; padding: 4px; border-radius: 10px; background: var(--surface-3); margin-bottom: 6px; }
+  .tabs button { flex: 1; height: 28px; border: 0; border-radius: 7px; background: transparent;
+    color: var(--text-2); font-size: 11.5px; font-weight: 650; cursor: pointer; }
+  .tabs button.active { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-xs); }
+  .tabs[data-active='vault'] .pane-notes, .tabs[data-active='notes'] .pane-vault { display: none; }
+
+  .foot { margin-top: 26px; padding: 14px 18px; border: 1px dashed var(--border); border-radius: 14px;
+    color: var(--text-3); font-size: 12px; background: var(--surface); }
+  .foot b { color: var(--text-2); }
+  @media (max-width: 900px) {
+    .plan-info { grid-template-columns: 1fr; }
+    .panel-label { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="eyebrow">PREVIEW · 概览页卡片</span>
+  <h1>概览页卡片优化 · 方案可视化预览</h1>
+  <p class="lead">静态还原 <code>web/src/views/user/HomeView.vue</code> 的概览页（统计卡 / 趋势 / 快捷操作 / 最近项）。用上方的方案切换逐一查看效果，可切换视口、深浅色、数据状态，并与现状并排对比。所有内容均为独立静态 HTML，<b>不依赖构建产物</b>。</p>
+
+  <div class="panel">
+    <div class="panel-row">
+      <span class="panel-label">方案</span>
+      <div class="chips" id="planChips"></div>
+    </div>
+    <div class="panel-row">
+      <span class="panel-label">视口</span>
+      <div class="seg" id="widthSeg">
+        <button data-w="mobile">手机 390</button>
+        <button data-w="narrow">窄桌面 1080</button>
+        <button data-w="desktop">宽桌面 1320</button>
+      </div>
+      <span class="panel-label" style="width:auto;margin-left:10px">主题</span>
+      <div class="seg" id="themeSeg">
+        <button data-theme="light">浅色</button>
+        <button data-theme="dark">深色</button>
+      </div>
+      <span class="panel-label" style="width:auto;margin-left:10px">数据</span>
+      <div class="seg" id="dataSeg">
+        <button data-ds="loaded">已加载</button>
+        <button data-ds="loading">加载中</button>
+        <button data-ds="empty">无数据</button>
+      </div>
+    </div>
+    <div class="panel-row">
+      <span class="panel-label">辅助</span>
+      <label class="switch"><input type="checkbox" id="cmpBox" /> 与现状并排对比</label>
+      <label class="switch"><input type="checkbox" id="hlBox" checked /> 高亮改动处</label>
+      <span class="hintline" style="margin:0 0 0 4px">并排对比固定为 390px 手机视口 · 改动处用虚线框标出</span>
+    </div>
+  </div>
+
+  <div class="plan-info" id="planInfo"></div>
+
+  <div class="stage" id="stage"></div>
+
+  <div class="foot">
+    <b>说明</b> · 本页为视觉还原预览，非真实 Vue 组件渲染；图标为项目 <code>Icon.vue</code> 中的真实 SVG 路径，配色沿用 <code>app.css</code> 主题变量。
+    「加载中 / 无数据」两态仅方案 3 实现了骨架屏与空态，其余方案展示的是现状行为（闪 0 / 空图表），这正是对比要点。
+    本页<b>未修改任何产品代码，也未执行编译</b>。每个方案可用 <code>#plan-1</code> ~ <code>#plan-6</code>、<code>#baseline</code>、<code>#combo</code> 直接打开。
+  </div>
+</div>
+
+<script>
+(function () {
+  const ICONS = {
+    key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 9-9"/><path d="m16 7 3 3"/><path d="m19 4 3 3"/>',
+    wallet: '<path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v3"/><path d="M3 5v14a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H5a2 2 0 0 1-2-2z"/><path d="M17 14h.01"/>',
+    note: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/>',
+    activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+    plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+    backup: '<rect width="20" height="5" x="2" y="3" rx="1.5"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/><path d="M12 10v4"/>',
+    arrowRight: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+    home: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/>'
+  };
+  const svg = (n, s) => `<svg width="${s || 18}" height="${s || 18}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ''}</svg>`;
+
+  const PLANS = [
+    { id: 'baseline', name: '现状', badge: '对照', cost: '—', tag: '',
+      desc: '当前线上形态：移动端统计卡单列竖排、第 4 张卡 hint 为截断文案、无趋势徽章、加载中显示 0。',
+      points: ['≤900px 时 .g4 变单列，4 张卡竖排占满首屏', 'hint 为「龙密记是一款…」硬截 22 字', 'loading 未用于模板 → 闪 0', '趋势图无空态；列表行不可点击'],
+      files: ['HomeView.vue:55-60', 'app.css:560', 'StatCard.vue:3'] },
+    { id: 'plan-1', name: '移动端 2×2 网格', badge: '方案 1', cost: '低', tag: 'cost-low',
+      desc: '不动全局 .g4，只给概览统计卡容器加专用类：窄屏 2 列、压缩 padding 与字号、hint 单行省略。',
+      points: ['统计卡区高度约减半（4×~110px → 2×~86px）', '纯 CSS，不碰组件结构', '≤360px 可再回退单列'],
+      files: ['HomeView.vue（加 class）', 'app.css（新增规则）'] },
+    { id: 'plan-2', name: '紧凑横排统计卡', badge: '方案 2', cost: '中', tag: 'cost-mid',
+      desc: '窄屏把卡片改成「左图标 + 右数值/标签」横排，hint 收起，单卡约 64px，2×2 仅 ~140px。',
+      points: ['信息密度最高，首屏能看到更多内容', '需给 StatCard 加 compact prop 或写覆盖 CSS', 'hint 在 2 列宽度下需要截断策略'],
+      files: ['StatCard.vue', 'app.css'] },
+    { id: 'plan-3', name: '内容语义与状态修正', badge: '方案 3', cost: '低', tag: 'cost-low',
+      desc: '不改布局，修掉「假数据」：hint 换成真实活动、启用 trend 环比徽章、骨架屏、空态、列表可点击。',
+      points: ['切到「加载中 / 无数据」查看差异：仅本方案有骨架与空态', '第 4 张卡 hint 改为「最近活动 2 分钟前」', '支出 / 笔记环比徽章（StatCard 已支持 trend/down）', '列表行加箭头与 hover，可跳对应模块'],
+      files: ['HomeView.vue', 'OverviewView.vue', 'locales.ts（文案）'] },
+    { id: 'plan-4', name: '视觉与层级统一', badge: '方案 4', cost: '低', tag: 'cost-low',
+      desc: '装饰圆按 tone 取色、主指标强调态、快捷操作在窄屏保持 2×2、补触摸反馈与动效降级。',
+      points: ['装饰圆跟随 red / green / blue，不再统一 accent', '密码数主卡描边强调，建立视觉主次', '4 个快捷按钮由竖排改 2×2，省一半高度'],
+      files: ['StatCard.vue（tone → CSS 变量）', 'app.css'] },
+    { id: 'plan-5', name: '横向滑动单排', badge: '方案 5', cost: '中', tag: 'cost-mid',
+      desc: 'scroll-snap 横向轮播，每张约 72~78% 宽，首屏只占一张卡高度。可横向拖动查看。',
+      points: ['首屏最省空间、视觉最轻', '后 3 张卡曝光率低', '密码类工具「数字一眼看全」更重要，不建议做主方案'],
+      files: ['HomeView.vue（容器包装）', 'app.css'] },
+    { id: 'plan-6', name: '结构重排', badge: '方案 6', cost: '高', tag: 'cost-high',
+      desc: '按移动端优先级重排：统计 2×2 → 快捷 2×2 → 趋势 → 最近项；最近密码/笔记合并成一张 Tab 卡。',
+      points: ['卡片数量减少，纵向长度大幅缩短', '趋势图提到前面，先看到关键信息', '模板结构改动大，回归风险最高'],
+      files: ['HomeView.vue（模板重排）', '可能新增 Tab 组件'] },
+    { id: 'combo', name: '推荐组合 1+3+4', badge: '推荐', cost: '低', tag: 'cost-low', combo: true,
+      desc: '低风险优先级组合：2×2 网格 + 内容/状态修正 + 视觉统一。覆盖占屏、假数据、闪 0、装饰色、快捷竖排五个最显眼问题。',
+      points: ['方案 1 的 2×2 与压缩', '方案 3 的真实 hint / 环比 / 骨架 / 空态 / 可点列表', '方案 4 的装饰色 / 主卡强调 / 快捷 2×2'],
+      files: ['HomeView.vue', 'StatCard.vue', 'app.css'] }
+  ];
+  const byId = Object.fromEntries(PLANS.map(p => [p.id, p]));
+
+  const state = { plan: 'baseline', w: 'mobile', theme: 'light', ds: 'loaded', cmp: false, hl: true };
+
+  /* ---------- 概览页片段 ---------- */
+  const STAT_BASE = [
+    { icon: 'key', tone: '', label: '密码条目', value: '128', hint: '安全保管中' },
+    { icon: 'wallet', tone: 'red', label: '本月支出', value: '¥3,420.50', hint: '86 条记录' },
+    { icon: 'note', tone: 'green', label: '笔记数量', value: '42', hint: '随手记录' },
+    { icon: 'activity', tone: 'blue', label: '审计记录', value: '1,204', hint: '龙密记是一款跨平台密码、笔记与…' }
+  ];
+  const VAULTS = [
+    { t: 'GitHub', u: 'octocat', f: '开发', fav: true, c: 'G' },
+    { t: 'Gmail', u: 'long@example.com', f: '邮箱', fav: true, c: 'G' },
+    { t: '阿里云控制台', u: 'longjian', f: '工作', fav: false, c: '阿' },
+    { t: '家庭 Wi-Fi', u: 'admin', f: '生活', fav: false, c: 'W' }
+  ];
+  const NOTES = [
+    { t: '本周计划', b: '完成概览页卡片优化评审、整理发布说明', c: '#6366f1', d: '2 分钟前' },
+    { t: '读书笔记', b: '设计心理学 第三章：可视性与反馈', c: '#10b981', d: '昨天' },
+    { t: '账单备忘', b: '11 月订阅服务续费清单待核对', c: '#f59e0b', d: '3 天前' },
+    { t: '旅行清单', b: '证件、充电器、常用药品', c: '#ec4899', d: '上周' }
+  ];
+  const QUICK = [
+    { i: 'key', t: '新增密码' }, { i: 'wallet', t: '记一笔' },
+    { i: 'note', t: '写笔记' }, { i: 'backup', t: '导出数据' }
+  ];
+  const LINE = 'M 8 126 L 68 108 L 128 116 L 188 84 L 248 96 L 308 62 L 368 78 L 428 46 L 488 58 L 548 30 L 592 40';
+  const AREA = LINE + ' L 592 152 L 8 152 Z';
+
+  function chart() {
+    if (state.ds === 'empty') {
+      return `<div class="empty-state">${svg('activity', 26)}<div>暂无消费记录，记一笔后这里会显示趋势</div></div>`;
+    }
+    let grid = '';
+    for (let i = 0; i < 4; i++) {
+      const y = 14 + (138 / 3) * i;
+      grid += `<line class="grid-line" x1="8" x2="592" y1="${y}" y2="${y}" vector-effect="non-scaling-stroke"/>`;
+    }
+    const pts = LINE.replace(/[ML]\s/g, '').trim().split(/\s+/);
+    let dots = '';
+    for (let i = 0; i < pts.length; i += 2) dots += `<circle class="pt" cx="${pts[i]}" cy="${pts[i + 1]}" r="3.4" vector-effect="non-scaling-stroke"/>`;
+    return `<svg class="chart-line" viewBox="0 0 600 180" preserveAspectRatio="none">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--accent)" stop-opacity=".28"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+      </linearGradient></defs>
+      ${grid}<path d="${AREA}" fill="url(#lg)"/><path class="stroke" d="${LINE}" vector-effect="non-scaling-stroke"/>${dots}
+    </svg><div class="chart-labels"><span>11/01</span><span>11/05</span><span>11/09</span><span>11/13</span></div>`;
+  }
+
+  function statCard(s, plan) {
+    const contentFix = plan === 'plan-3' || plan === 'combo';
+    const visualFix = plan === 'plan-4' || plan === 'combo';
+    const compact = plan === 'plan-2';
+    const hint = contentFix && s.icon === 'activity' ? '最近活动 2 分钟前' : s.hint;
+    const trend = contentFix
+      ? (s.icon === 'wallet' ? '<span class="stat-trend down">+12.5%</span>'
+        : s.icon === 'note' ? '<span class="stat-trend">+4 条</span>' : '')
+      : '';
+    const value = state.ds === 'empty' && plan !== 'plan-3' && plan !== 'combo' ? '0' : s.value;
+    const valueHtml = state.ds === 'loading' && contentFix
+      ? '<div class="sk" style="width:64%;height:26px;margin-top:15px"></div>'
+      : `<div class="stat-value">${state.ds === 'empty' && (plan === 'plan-3' || plan === 'combo') ? '—' : value}</div>`;
+    const labelHtml = state.ds === 'loading' && contentFix
+      ? '<div class="sk" style="width:44%;height:11px;margin-top:8px"></div>'
+      : `<div class="stat-label">${s.label}</div>`;
+    const hintHtml = state.ds === 'loading' && contentFix
+      ? '<div class="sk" style="width:72%;height:10px;margin-top:9px"></div>'
+      : `<div class="stat-hint">${hint}</div>`;
+    const cls = [
+      'stat',
+      compact ? 'compact' : '',
+      visualFix ? 't-' + (s.tone || 'accent') : '',
+      visualFix && s.icon === 'key' ? 'primary-stat' : '',
+      (compact || contentFix || visualFix || plan === 'plan-1' || plan === 'plan-6') ? 'hl' : ''
+    ].filter(Boolean).join(' ');
+    return `<div class="${cls}" tabindex="0">
+      <div class="stat-head"><div class="stat-icon ${s.tone}">${svg(s.icon)}</div>${trend}</div>
+      ${valueHtml}${labelHtml}${hintHtml}
+    </div>`;
+  }
+
+  function quickCard(plan) {
+    const gridFix = plan === 'plan-4' || plan === 'plan-6' || plan === 'combo';
+    return `<div class="card ${gridFix ? 'hl' : ''}">
+      <div class="card-head"><div><h3>快捷操作</h3><p>快速添加</p></div></div>
+      <div class="card-body">
+        <div class="quick-grid">${QUICK.map(q => `<button class="quick-btn">${svg(q.i, 16)}<span>${q.t}</span></button>`).join('')}</div>
+        <div class="divider"></div>
+        <div class="callout">${svg('info', 15)}<div><b>小贴士：</b>定期导出数据并保存到安全位置。</div></div>
+      </div>
+    </div>`;
+  }
+
+  function trendCard() {
+    return `<div class="card">
+      <div class="card-head"><div><h3>消费趋势</h3><p>每日支出</p></div>
+        <button class="ghost-btn">查看全部 ${svg('arrowRight', 13)}</button></div>
+      <div class="card-body">${chart()}</div>
+    </div>`;
+  }
+
+  function listRows(kind, plan) {
+    const clickable = plan === 'plan-3' || plan === 'combo';
+    const rows = kind === 'vault' ? VAULTS.map(v => `
+      <div class="list-row ${clickable ? 'clickable-row hl' : ''}">
+        <div class="vault-logo" style="background:${v.fav ? 'var(--accent)' : 'var(--surface-3)'};color:${v.fav ? 'var(--on-accent)' : 'var(--text-2)'}">${v.c}</div>
+        <div class="lr-main"><div class="lr-title">${v.t}</div><div class="lr-sub">${v.u}</div></div>
+        ${clickable ? `<span class="row-arrow">${svg('arrowRight', 14)}</span>` : `<span class="tag">${v.f}</span>`}
+      </div>`) : NOTES.map(n => `
+      <div class="list-row ${clickable ? 'clickable-row hl' : ''}">
+        <div class="color-bar" style="background:${n.c}"></div>
+        <div class="lr-main"><div class="lr-title">${n.t}</div><div class="lr-sub">${n.b}</div></div>
+        ${clickable ? `<span class="row-arrow">${svg('arrowRight', 14)}</span>` : `<span class="dim fs-11 nowrap">${n.d}</span>`}
+      </div>`);
+    if (state.ds === 'empty') {
+      return `<div class="empty-state">${svg(kind === 'vault' ? 'key' : 'note', 26)}<div>暂无${kind === 'vault' ? '密码' : '笔记'}，先添加一条吧</div></div>`;
+    }
+    return rows.join('');
+  }
+
+  function recentCard(title, kind, plan) {
+    return `<div class="card">
+      <div class="card-head"><div><h3>${title}</h3></div><button class="ghost-btn">查看全部</button></div>
+      <div class="card-body" style="padding-top:6px;padding-bottom:6px">${listRows(kind, plan)}</div>
+    </div>`;
+  }
+
+  function tabbedRecent(plan) {
+    return `<div class="card hl">
+      <div class="card-head"><div><h3>最近内容</h3></div><button class="ghost-btn">查看全部</button></div>
+      <div class="card-body" style="padding-top:10px;padding-bottom:6px">
+        <div class="tabs" data-active="vault" id="recentTabs">
+          <button class="active" data-tab="vault">最近密码</button>
+          <button data-tab="notes">最近笔记</button>
+        </div>
+        <div class="pane-vault">${listRows('vault', plan)}</div>
+        <div class="pane-notes">${listRows('notes', plan)}</div>
+      </div>
+    </div>`;
+  }
+
+  function overview(plan) {
+    const s = STAT_BASE.map(x => statCard(x, plan));
+    const statsHtml = plan === 'plan-5'
+      ? `<div class="stats-swipe hl">${s.join('')}</div><div class="swipe-dots"><i class="on"></i><i></i><i></i><i></i></div>`
+      : `<div class="stats ${plan === 'plan-1' || plan === 'plan-2' || plan === 'plan-6' || plan === 'combo' ? 'hl' : ''}">${s.join('')}</div>`;
+
+    let body;
+    if (plan === 'plan-6') {
+      body = statsHtml + `<div class="grid-2" style="margin-top:12px">${quickCard(plan)}</div>`
+        + `<div class="grid-2" style="margin-top:12px">${trendCard()}</div>`
+        + `<div class="grid-2" style="margin-top:12px">${tabbedRecent(plan)}</div>`;
+    } else {
+      body = statsHtml
+        + `<div class="grid-2-1">${trendCard()}${quickCard(plan)}</div>`
+        + `<div class="grid-2">${recentCard('最近密码', 'vault', plan)}${recentCard('最近笔记', 'notes', plan)}</div>`;
+    }
+
+    return `<div class="device-shell">
+      <div class="tb">
+        <div class="bm">龙</div><div class="bn">龙密记</div><div class="sp"></div>
+        <div class="ib hide-sm">${svg('search', 17)}</div><div class="ib">${svg('bell', 17)}</div><div class="av">LJ</div>
+      </div>
+      <div class="ct">
+        <div class="ph"><div><h1>下午好，龙建</h1><p>你的数据一切正常 · 2026年11月13日</p></div></div>
+        ${body}
+      </div>
+      <div class="bottom-nav">
+        <div class="bn-item active">${svg('home', 18)}<span>概览</span></div>
+        <div class="bn-item">${svg('key', 18)}<span>密码</span></div>
+        <div class="bn-item">${svg('note', 18)}<span>共享</span></div>
+        <div class="bn-item">${svg('wallet', 18)}<span>记账</span></div>
+        <div class="bn-item">${svg('note', 18)}<span>笔记</span></div>
+      </div>
+    </div>`;
+  }
+
+  function device(plan, w) {
+    return `<div class="device plan-${plan} w-${w} ${state.hl ? 'show-hl' : ''}">${overview(plan)}</div>`;
+  }
+
+  /* ---------- 渲染 ---------- */
+  function renderChips() {
+    document.getElementById('planChips').innerHTML = PLANS.map((p, i) =>
+      `<button class="chip ${p.combo ? 'combo' : ''} ${state.plan === p.id ? 'active' : ''}" data-plan="${p.id}">` +
+      `<span class="num">${p.combo ? '★' : i === 0 ? '0' : i}</span>${p.name}</button>`).join('');
+  }
+
+  function renderInfo() {
+    const p = byId[state.plan];
+    document.getElementById('planInfo').innerHTML = `
+      <div class="info-card">
+        <span class="tagline ${p.tag}">${p.badge} · 改动成本 ${p.cost}</span>
+        <h2>${p.name}</h2>
+        <p class="sub">${p.desc}</p>
+        <ul>${p.points.map(x => `<li>${x}</li>`).join('')}</ul>
+      </div>
+      <div class="info-card">
+        <dl class="meta">
+          <dt>涉及文件</dt><dd>${p.files.map(f => `<code>${f}</code>`).join('<br/>')}</dd>
+          <dt>预览地址</dt><dd><code>#${p.id}</code></dd>
+          <dt>当前视口</dt><dd>${state.cmp ? '手机 390（并排对比固定）' : state.w === 'mobile' ? '手机 390px' : state.w === 'narrow' ? '窄桌面 1080px' : '宽桌面 1320px'}</dd>
+          <dt>数据状态</dt><dd>${state.ds === 'loaded' ? '已加载' : state.ds === 'loading' ? '加载中（骨架 / 闪 0）' : '无数据（空态 / 空图表）'}</dd>
+        </dl>
+      </div>`;
+  }
+
+  function renderStage() {
+    const w = state.cmp ? 'mobile' : state.w;
+    document.getElementById('stage').innerHTML = state.cmp
+      ? `<div class="device-slot"><div class="slot-cap"><i></i>现状（对照）</div>${device('baseline', w)}</div>
+         <div class="device-slot"><div class="slot-cap new"><i></i>${byId[state.plan].name}</div>${device(state.plan, w)}</div>`
+      : `<div class="device-slot"><div class="slot-cap ${state.plan === 'baseline' ? '' : 'new'}"><i></i>${byId[state.plan].badge} · ${byId[state.plan].name}</div>${device(state.plan, w)}</div>`;
+  }
+
+  function render() {
+    document.documentElement.setAttribute('data-theme', state.theme);
+    renderChips(); renderInfo(); renderStage();
+    [['widthSeg', 'data-w', 'w'], ['themeSeg', 'data-theme', 'theme'], ['dataSeg', 'data-ds', 'ds']].forEach(([id, attr, key]) => {
+      document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('active', b.getAttribute(attr) === state[key]));
+    });
+    document.getElementById('cmpBox').checked = state.cmp;
+    document.getElementById('hlBox').checked = state.hl;
+  }
+
+  function setPlan(id) {
+    if (!byId[id]) return;
+    state.plan = id;
+    history.replaceState(null, '', '#' + id);
+    render();
+  }
+
+  document.getElementById('planChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-plan]'); if (b) setPlan(b.dataset.plan);
+  });
+  [['widthSeg', 'data-w', 'w'], ['themeSeg', 'data-theme', 'theme'], ['dataSeg', 'data-ds', 'ds']].forEach(([id, attr, key]) => {
+    document.getElementById(id).addEventListener('click', e => {
+      const b = e.target.closest('button[' + attr + ']'); if (!b) return;
+      state[key] = b.getAttribute(attr); render();
+    });
+  });
+  document.getElementById('cmpBox').addEventListener('change', e => { state.cmp = e.target.checked; render(); });
+  document.getElementById('hlBox').addEventListener('change', e => { state.hl = e.target.checked; render(); });
+  document.getElementById('stage').addEventListener('click', e => {
+    const b = e.target.closest('[data-tab]'); if (!b) return;
+    const tabs = b.closest('.tabs');
+    tabs.dataset.active = b.dataset.tab;
+    tabs.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+  });
+  window.addEventListener('hashchange', () => {
+    const id = location.hash.slice(1);
+    if (byId[id] && id !== state.plan) { state.plan = id; render(); }
+  });
+
+  const initial = location.hash.slice(1);
+  if (byId[initial]) state.plan = initial;
+  render();
+})();
+</script>
+</body>
+</html>

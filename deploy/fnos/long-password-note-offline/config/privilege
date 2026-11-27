@@ -1,0 +1,8 @@
+{
+  "defaults": {
+    "run-as": "root"
+  },
+  "username": "lpn",
+  "groupname": "lpn",
+  "join-groups": ["docker"]
+}

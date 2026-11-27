@@ -1,0 +1,36 @@
+services:
+  lpn:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        VITE_DEFAULT_SERVER: ${VITE_DEFAULT_SERVER:-}
+        NODE_IMAGE: ${NODE_IMAGE:-node:22-alpine}
+    image: long-password-note:1.2.23
+    container_name: long-password-note
+    restart: unless-stopped
+    ports:
+      - "${AEGIS_PORT:-8787}:8787"
+    environment:
+      NODE_ENV: production
+      PORT: "8787"
+      AEGIS_DATA_DIR: /app/data
+      # 默认备份目录位于数据卷内；额外挂载的卷会由后端自动列入候选，也可用此变量显式指定（多个路径用 : 分隔）
+      AEGIS_BACKUP_DIR: /app/data/backups
+      AEGIS_BACKUP_CANDIDATES: "${AEGIS_BACKUP_CANDIDATES:-}"
+      AEGIS_CORS: "${AEGIS_CORS:-}"
+      # 可选：自行指定 32 字节 base64 主密钥；留空则由服务在 data/secret.key 自动生成
+      AEGIS_SECRET: "${AEGIS_SECRET:-}"
+      TZ: "${TZ:-Asia/Shanghai}"
+    volumes:
+      - lpn-data:/app/data
+      # 冗余备份示例：取消注释后可把另一块硬盘上的目录加入候选列表
+      # - /mnt/disk2/lpn-backups:/app/backup2
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  lpn-data:

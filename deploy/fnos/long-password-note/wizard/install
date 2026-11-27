@@ -1,0 +1,28 @@
+[
+  {
+    "stepTitle": "龙密记 · 服务端安装",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "将安装一套私有化服务端：包内已内置 Node 运行时与前端资源，<b>不需要 Docker、不需要联网</b>。安装完成后自动启动后端，数据保存在 NAS 的 ${TRIM_PKGVAR}/data，备份默认写入「应用文件/long-password-note/backup」；卸载应用不会自动删除这些数据。需要跨硬盘冗余备份时，请在「应用设置 → 授权目录」授权另一个存储空间，再到「系统设置 → 冗余备份路径」从列表中选取。"
+      },
+      {
+        "type": "password",
+        "field": "AEGIS_SECRET",
+        "label": "数据主密钥（可选）",
+        "initValue": "",
+        "tips": "留空时服务会自动生成并保存在数据目录的 secret.key 中。若自行填写，请务必离线备份：恢复备份文件时需要完全相同的密钥。"
+      },
+      {
+        "type": "text",
+        "field": "AEGIS_TZ",
+        "label": "时区",
+        "initValue": "Asia/Shanghai"
+      },
+      {
+        "type": "tips",
+        "helpText": "安装完成后点击应用图标访问：使用初始管理员 <b>admin / Admin@123456</b> 登录，请首次登录后立即修改密码。"
+      }
+    ]
+  }
+]

@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Logo 方案选型 · Long Password Note · 龙密记</title>
+<style>
+  :root{
+    --bg:#f7f8fc; --card:#fff; --text:#171a23; --muted:#6b7389; --dim:#98a0b3;
+    --line:#e6e9f2; --soft:#f1f3fa; --accent:#6366f1; --accent-soft:#eef0ff;
+    --shadow:0 1px 2px rgba(24,29,50,.04),0 12px 32px rgba(24,29,50,.06);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(158deg,#fafbff 0%,#f4f6fc 44%,#edf0fa 100%);color:var(--text);
+    font:15px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:radial-gradient(680px 380px at 12% -8%,rgba(99,102,241,.13),transparent 70%),
+               radial-gradient(620px 360px at 92% 4%,rgba(236,72,153,.09),transparent 70%)}
+  .wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:52px 24px 80px}
+
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border:1px solid var(--line);
+    border-radius:999px;background:var(--card);font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--accent)}
+  h1{margin:20px 0 8px;font-size:clamp(28px,4.4vw,42px);line-height:1.2;letter-spacing:-.02em;font-weight:780}
+  h1 em{font-style:normal;background:linear-gradient(100deg,#6366f1,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lead{margin:0;max-width:720px;color:var(--muted);font-size:15px}
+  .meta{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px}
+  .pill{padding:5px 11px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .pill b{color:var(--text);font-weight:650}
+
+  .notice{margin:30px 0 8px;padding:14px 18px;border-radius:14px;border:1px solid #dcdffb;
+    background:linear-gradient(100deg,#f0f1ff,#fbf8ff);display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13px}
+  .notice .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(99,102,241,.14)}
+  .final-tag{padding:4px 10px;border-radius:7px;background:var(--accent);color:#fff;font-size:11.5px;font-weight:700;white-space:nowrap}
+  .notice b{font-weight:700}
+  .notice .sp{flex:1}
+  .btn{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:9px;
+    padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer;transition:.18s}
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{filter:brightness(1.08);color:#fff}
+
+  .grid{margin-top:26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
+    overflow:hidden;transition:.22s;display:flex;flex-direction:column}
+  .card:hover{transform:translateY(-2px);box-shadow:0 18px 44px rgba(24,29,50,.1)}
+  .card.selected{border-color:var(--accent);box-shadow:0 0 0 3px rgba(99,102,241,.13),var(--shadow)}
+  .c-head{padding:18px 20px 14px;display:flex;align-items:center;gap:12px}
+  .num{width:34px;height:34px;flex:none;border-radius:11px;background:var(--soft);display:grid;place-items:center;
+    font-weight:800;font-size:15px;color:var(--accent)}
+  .card.selected .num{background:var(--accent);color:#fff}
+  .c-title{flex:1;min-width:0}
+  .c-title b{display:block;font-size:16px;font-weight:720;letter-spacing:-.01em}
+  .c-title small{display:block;font-size:11px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+  .check{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);flex:none;
+    display:grid;place-items:center;font-size:12px;color:transparent}
+  .card.selected .check{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  .stage{margin:0 20px;border-radius:16px;height:184px;display:grid;place-items:center;position:relative;overflow:hidden;
+    background:linear-gradient(140deg,#f4f6fc,#eef1fb)}
+  .stage::after{content:"";position:absolute;inset:0;opacity:.5;
+    background-image:radial-gradient(#cbd2e6 1px,transparent 1px);background-size:16px 16px;mask-image:radial-gradient(circle at 50% 45%,#000,transparent 72%)}
+  .stage img{position:relative;z-index:1;width:112px;height:112px;border-radius:26px;
+    box-shadow:0 14px 30px rgba(30,38,70,.2);transition:.25s}
+  .card:hover .stage img{transform:scale(1.05) rotate(-2deg)}
+
+  .c-body{padding:16px 20px 20px;flex:1;display:flex;flex-direction:column;gap:12px}
+  .desc{margin:0;font-size:13px;color:var(--muted);line-height:1.7;min-height:44px}
+  .tags{display:flex;flex-wrap:wrap;gap:6px}
+  .tag{padding:3px 9px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:11px}
+
+  .spec{border-top:1px dashed var(--line);padding-top:13px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .spec-label{grid-column:1/-1;font-size:10.5px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase;font-weight:700}
+  .sizes{display:flex;align-items:flex-end;gap:10px;height:66px;padding:8px 10px;border-radius:10px;background:#fbfcff;border:1px solid var(--line)}
+  .sizes.dark{background:#1a1f2e;border-color:#1a1f2e}
+  .sizes img{display:block;flex:none;border-radius:22%}
+  .mono-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--soft);height:66px}
+  .mono-row img{width:40px;height:40px;border-radius:10px}
+  .mono-row .gray{filter:grayscale(1)}
+  .mono-row .faint{filter:grayscale(1);opacity:.35}
+  .mono-row span{font-size:10.5px;color:var(--dim);line-height:1.4}
+
+  .pick{margin-top:auto;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);
+    background:var(--card);color:var(--text);font-size:13px;font-weight:650;cursor:pointer;transition:.18s}
+  .pick:hover{border-color:var(--accent);color:var(--accent)}
+  .card.selected .pick{background:var(--accent-soft);border-color:#d6d9ff;color:var(--accent);cursor:default}
+
+  .foot{margin-top:32px;padding:22px 24px;border-radius:18px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--muted)}
+  .foot h3{margin:0 0 10px;font-size:15px;color:var(--text)}
+  .foot ol{margin:0;padding-left:20px;line-height:1.9}
+  .foot code{background:var(--soft);padding:2px 6px;border-radius:5px;font-size:12px;color:var(--accent)}
+  .foot a{color:var(--accent);font-weight:600;text-decoration:none}
+  .copyright{margin-top:26px;text-align:center;font-size:11.5px;color:var(--dim)}
+
+  @media(max-width:520px){.wrap{padding:34px 16px 60px}.grid{grid-template-columns:1fr}.spec{grid-template-columns:1fr}}
+  @media(prefers-color-scheme:dark){
+    :root{--bg:#0e1017;--card:#171a24;--text:#e9ebf2;--muted:#9aa1b5;--dim:#6d748a;
+      --line:#282d3b;--soft:#202534;--accent:#8b8dfa;--accent-soft:#24264a;
+      --shadow:0 1px 2px rgba(0,0,0,.2),0 12px 32px rgba(0,0,0,.24)}
+    body{background:linear-gradient(158deg,#111421 0%,#0d101a 44%,#0a0d16 100%)}
+    body::before{background:radial-gradient(680px 380px at 12% -8%,rgba(99,102,241,.16),transparent 70%),
+                 radial-gradient(620px 360px at 92% 4%,rgba(236,72,153,.1),transparent 70%)}
+    .notice{border-color:#353a63;background:linear-gradient(100deg,#1d2040,#241d33)}
+    .stage{background:linear-gradient(140deg,#202534,#1a1e2c)}
+    .stage::after{background-image:radial-gradient(#39405a 1px,transparent 1px)}
+    .sizes:not(.dark){background:#12151f;border-color:var(--line)}
+    .card.selected .pick{background:#26294a;border-color:#3a3d70}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <span class="eyebrow">BRAND KIT · 2026</span>
+  <h1>为 <em>龙密记</em> 选一个标识</h1>
+  <p class="lead"><b>方案 A「龙鳞盾」已确定为最终 Logo</b>，采用三色对角渐变与柔和高光，并已同步到全平台图标。以下保留 5 套方案用于对比留档，点击「设为当前预览」仍可在应用中临时查看其它方案。</p>
+  <div class="meta">
+    <span class="pill">项目名 <b>Long Password Note</b></span>
+    <span class="pill">应用名 <b>龙密记</b> / <b>龍密記</b></span>
+    <span class="pill">格式 <b>SVG 矢量 · 无损缩放</b></span>
+    <span class="pill">安全区 <b>24px</b></span>
+  </div>
+
+  <div class="notice">
+    <span class="final-tag">✓ 最终方案 A</span>
+    <span>当前预览：<b id="curName">方案 A · 龙鳞盾</b>（应用内即时生效，可随时切换）</span>
+    <span class="sp"></span>
+    <a class="btn" href="/" target="_blank" rel="noopener">打开应用 ↗</a>
+    <a class="btn" href="./gradient.html">渐变配色 ↗</a>
+    <button class="btn" id="reset">恢复默认 A</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="foot">
+    <h3>如何确定最终方案</h3>
+    <ol>
+      <li>点击任意卡片的「设为当前预览」，应用与浏览器标签图标会<b>实时切换</b>（同一浏览器内跨标签页同步）。</li>
+      <li>最终方案已锁定为 <b>A 龙鳞盾</b>，其 PNG 已同步到 PWA、飞牛 <code>.fpk</code>、Tauri 桌面端、Android 与 HarmonyOS；若日后想更换，直接说明编号即可。</li>
+      <li>当前选择保存在浏览器 <code>localStorage: lpn.logo</code>；代码默认值在 <code>web/src/brand.ts</code> 的 <code>BRAND_VARIANT</code>。</li>
+      <li>如需调整配色、圆角、线宽或组合元素（例如把 A 的盾与 B 的龙字结合），也可以直接说明。</li>
+    </ol>
+  </div>
+
+  <p class="copyright">© 2026 Long Password Note · 龙密记 · 私有部署，数据自主可控</p>
+</div>
+
+<script>
+  const ITEMS = [
+    { id:'a', name:'龙鳞盾', en:'Dragon Scale Shield',
+      desc:'盾形轮廓内叠三道抽象龙鳞，底部收于锁孔。直接传达「守护」与「加密」，最稳妥、最通用的选择。',
+      tags:['安全可信','延续现有主题色','企业感'] },
+    { id:'b', name:'朱印龙字', en:'Seal of the Dragon',
+      desc:'朱红方印配米白回框，以几何笔画重构「龙」字。东方印记质感，中文语境下识别度与记忆点最强。',
+      tags:['国风','高辨识度','文化气质'] },
+    { id:'c', name:'密卷', en:'The Sealed Scroll',
+      desc:'折角纸页承托一枚锁，把「笔记 / 密码 / 账本」三件事讲清楚。图形叙事明确，适合应用商店展示。',
+      tags:['功能表达','清爽','青绿配色'] },
+    { id:'d', name:'双 L 互锁', en:'Interlocked L',
+      desc:'两个首尾相扣的 L 构成封闭方印，中心一枚密钥菱点。极简几何，16px favicon 与单色印刷表现最好。',
+      tags:['极简','小尺寸友好','科技感'] },
+    { id:'e', name:'双龙环', en:'Twin Dragon Loop',
+      desc:'∞ 双环暗合双龙戏珠，中心密钥珠呼应多端同步与加密。暖金色调，在深色界面与桌面图标上最跳脱。',
+      tags:['多端同步','暖色','动势'] }
+  ];
+  const KEY = 'lpn.logo';
+  const GRAD_IDS = ['twilight','aurora','sunset','emerald','cosmos','royal'];
+  function srcOf(id) {
+    if (id !== 'a') return './logo-' + id + '.svg';
+    const g = localStorage.getItem('lpn.grad');
+    return (g && GRAD_IDS.includes(g) && g !== 'twilight') ? './gradient/' + g + '.svg' : './logo-a.svg';
+  }
+  const grid = document.getElementById('grid');
+  const curName = document.getElementById('curName');
+
+  grid.innerHTML = ITEMS.map(it => `
+    <article class="card" data-id="${it.id}">
+      <div class="c-head">
+        <div class="num">${it.id.toUpperCase()}</div>
+        <div class="c-title"><b>${it.name}</b><small>${it.en}</small></div>
+        <div class="check">✓</div>
+      </div>
+      <div class="stage"><img src="${srcOf(it.id)}" alt="${it.name}" /></div>
+      <div class="c-body">
+        <p class="desc">${it.desc}</p>
+        <div class="tags">${it.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+        <div class="spec">
+          <span class="spec-label">尺寸样机 · 浅色 / 深色</span>
+          <div class="sizes">
+            <img src="${srcOf(it.id)}" width="48" height="48" alt="" />
+            <img src="${srcOf(it.id)}" width="32" height="32" alt="" />
+            <img src="${srcOf(it.id)}" width="20" height="20" alt="" />
+            <img src="${srcOf(it.id)}" width="14" height="14" alt="" />
+          </div>
+          <div class="sizes dark">
+            <img src="${srcOf(it.id)}" width="48" height="48" alt="" />
+            <img src="${srcOf(it.id)}" width="32" height="32" alt="" />
+            <img src="${srcOf(it.id)}" width="20" height="20" alt="" />
+            <img src="${srcOf(it.id)}" width="14" height="14" alt="" />
+          </div>
+          <span class="spec-label">单色 / 弱化场景</span>
+          <div class="mono-row">
+            <img class="gray" src="${srcOf(it.id)}" alt="" />
+            <img class="faint" src="${srcOf(it.id)}" alt="" />
+            <span>灰度印刷<br/>水印 / 禁用态</span>
+          </div>
+        </div>
+        <button class="pick" data-pick="${it.id}">设为当前预览</button>
+      </div>
+    </article>`).join('');
+
+  function current(){ return ITEMS.some(i=>i.id===localStorage.getItem(KEY)) ? localStorage.getItem(KEY) : 'a'; }
+  function render(){
+    const cur = current();
+    const item = ITEMS.find(i=>i.id===cur);
+    curName.textContent = `方案 ${cur.toUpperCase()} · ${item.name}`;
+    document.querySelectorAll('.card').forEach(c=>{
+      const on = c.dataset.id===cur;
+      c.classList.toggle('selected',on);
+      c.querySelector('.pick').textContent = on ? '✓ 当前预览中' : '设为当前预览';
+    });
+  }
+  function choose(id){
+    localStorage.setItem(KEY,id);
+    window.dispatchEvent(new CustomEvent('lpn:logo',{detail:id}));
+    render();
+  }
+  grid.addEventListener('click',e=>{
+    const btn = e.target.closest('[data-pick]');
+    if(btn) choose(btn.dataset.pick);
+  });
+  document.getElementById('reset').addEventListener('click',()=>{ localStorage.removeItem(KEY); window.dispatchEvent(new CustomEvent('lpn:logo',{detail:'a'})); render(); });
+  window.addEventListener('storage',render);
+  render();
+</script>
+</body>
+</html>
