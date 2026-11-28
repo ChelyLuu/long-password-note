@@ -42,3 +42,6 @@ signature/
 
 # 构建缓存
 .hvigor/
+
+# 飞牛官方打包工具（需从飞牛官方渠道自行获取，不纳入版本控制）
+tools/fnpack.exe

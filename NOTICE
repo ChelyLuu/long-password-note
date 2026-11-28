@@ -1,0 +1,34 @@
+龙密记 (Long Password Note) — 第三方软件声明
+=============================================
+
+本项目源代码（除下列第三方组件外）采用 MIT 协议发布，详见根目录 LICENSE。
+第三方组件各自遵循其原始许可协议，本声明仅作来源与许可汇总。
+
+一、随应用分发的第三方前端依赖
+------------------------------
+- Vue            — https://vuejs.org                          — MIT License
+- Tiptap         — https://tiptap.dev                         — MIT License
+- Tauri          — https://tauri.app                          — MIT License OR Apache-2.0
+- DOMPurify      — https://github.com/cure53/DOMPurify        — MPL-2.0 OR Apache-2.0
+- Turndown       — https://github.com/mixmark-io/turndown     — MIT License
+
+二、飞牛 fnOS 官方 SDK
+----------------------
+- @trimjs/web-app — https://www.npmjs.com/package/@trimjs/web-app
+  飞牛官方为第三方应用提供的 WebView 集成 SDK，由飞牛发行；
+  npm 包未声明显式许可证，本项目按飞牛开发者文档推荐方式将其打包进前端随应用分发。
+  来源：飞牛开发者平台 https://developer.fnnas.com/
+
+三、飞牛官方打包工具 fnpack
+--------------------------
+构建 .fpk 时使用飞牛官方命令行工具 fnpack（https://developer.fnnas.com/docs/cli/fnpack）。
+该二进制不纳入本仓库版本控制，请从飞牛官方渠道获取后放入 tools/ 目录。
+
+四、图标与品牌资源
+------------------
+本项目的应用图标「龙鳞盾」、品牌 Logo 与全部界面图标均为原创矢量，
+由 scripts/gen-icons.mjs 与 web/src/components/Icon.vue 生成 / 维护，不引用第三方图标库。
+
+五、参考项目（未复制其代码，仅借鉴设计思路）
+------------------------------------------
+Vaultwarden、Bitwarden、AppFlowy、Firefly III、fnOS Developer

@@ -189,7 +189,7 @@ npm run pack:fpk            # → dist/long-password-note-1.0.7.fpk
 
 `pack:fpk` 依次完成：检查 `web/dist` 与后端源码 → 用 `scripts/prepare-node-linux.mjs` 下载并 SHA256 校验官方 Node 22.14.0 Linux x64 发行包（缓存到 `dist/runtime/`）→ 把运行时 / 后端 / 前端注入 `app/` → 把配置与全部 `cmd/` 脚本统一为 LF → 调用官方 `fnpack build` → 清理注入目录。内网环境可用 `LPN_NODE_BIN=/path/to/node` 指定本地 Linux x64 可执行文件以跳过下载。
 
-**必须用官方 `fnpack build`**：它会生成 `app.tgz`、校验 9 个 `cmd` 脚本并注入 `manifest` 的 `checksum`；用普通 `tar.gz` 自行打包会得到「应用包不符合系统要求」。工具位于 `tools/fnpack.exe`（飞牛官方 `fnpack 1.2.3 windows-amd64`，从[开发者平台](https://developer.fnnas.com/docs/cli/fnpack)获取）；Linux/macOS 请替换同名可执行文件并调整 `scripts/build-fnos.mjs` 中的 `FNPACK` 路径。
+**必须用官方 `fnpack build`**：它会生成 `app.tgz`、校验 9 个 `cmd` 脚本并注入 `manifest` 的 `checksum`；用普通 `tar.gz` 自行打包会得到「应用包不符合系统要求」。`fnpack` 是飞牛官方命令行工具（[开发者平台](https://developer.fnnas.com/docs/cli/fnpack)），本仓库不内置该二进制——请从飞牛官方渠道获取后放入 `tools/`（Windows 为 `tools/fnpack.exe`，Linux/macOS 替换同名可执行文件并调整 `scripts/build-fnos.mjs` 中的 `FNPACK` 路径）。
 
 **深色模式与「跟随系统」**：飞牛桌面端把应用装进 `iframe`，飞牛手机 App 则是**顶层 Flutter WebView**（UA 带 `FNAppVer`、`window.flutter_inappwebview`）。两者的深浅色都是平台设置，不会写进浏览器的 `prefers-color-scheme`——手机与飞牛都为深色时，WebView 里的媒体查询仍可能报 `light`。因此前端：桌面用官方 `@trimjs/web-app` SDK 的 `getPlatformConfig()` + `os/theme` 事件；手机端额外直连 WebView 桥 `getPlatformConfig` / `getAppMessage` 读取 `nightMode`（绕过 SDK 在 `flutterInAppWebViewPlatformReady` 事件竞态下可能永久挂起的初始化），并以 5 秒轮询兼容不派发主题变更事件的 App。宿主主题会缓存到 `localStorage: aegis.hostTheme`，避免下次启动闪白。平台主题 API 需 fnOS 1.2.0401 / App 1.34.0 及以上；旧宿主依次回退到同源父窗口主题、宿主注入全局变量、`postMessage` 广播、浏览器 `prefers-color-scheme`。排障时可给应用地址加 `?theme=dark` / `?theme=light` 强制指定；「外观设置」会显示当前检测到的系统主题，页面 `<html data-system-theme>` 也可用于核对。
 
