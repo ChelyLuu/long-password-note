@@ -1,5 +1,5 @@
 appname=long-password-note
-version=1.2.23
+version=1.2.24
 display_name=龙密记
 desc=跨平台密码、笔记、记账一体化管理工具（离线内置镜像版，安装即用、无需联网拉取镜像）。私有部署、加密存储，支持深色/浅色主题、多语言与主题色切换。
 source=thirdparty

@@ -430,7 +430,7 @@ export const DEFAULT_SETTINGS = {
   loginAlertThreshold: 10,
   escrowEnabled: true,
   maintenance: false,
-  version: '1.2.23',
+  version: '1.2.24',
   installedAt: now()
 };
 

@@ -67,8 +67,8 @@ if (!manifestRaw) {
   const index = JSON.parse(entries.get('index.json').toString('utf8'));
   const mDigest = index.manifests[0].digest.replace('sha256:', '');
   const mManifest = JSON.parse(entries.get(`blobs/sha256/${mDigest}`).toString('utf8'));
-  const repoTag = index.manifests[0].annotations?.['org.opencontainers.image.ref.name'] || 'long-password-note:1.2.23';
-  const name = index.manifests[0].annotations?.['io.containerd.image.name'] || 'docker.io/library/long-password-note:1.2.23';
+  const repoTag = index.manifests[0].annotations?.['org.opencontainers.image.ref.name'] || 'long-password-note:1.2.24';
+  const name = index.manifests[0].annotations?.['io.containerd.image.name'] || 'docker.io/library/long-password-note:1.2.24';
   const tagged = name.replace('docker.io/library/', '').replace(/:[^/:]+$/, `:${repoTag}`);
   manifestRaw = Buffer.from(JSON.stringify([{
     Config: `blobs/sha256/${mManifest.config.digest.replace('sha256:', '')}`,
@@ -79,7 +79,7 @@ if (!manifestRaw) {
 
 const manifest = JSON.parse(manifestRaw.toString('utf8'));
 const m = manifest[0];
-const repoTag = m.RepoTags?.[0] || 'long-password-note:1.2.23';
+const repoTag = m.RepoTags?.[0] || 'long-password-note:1.2.24';
 const [repoName, repoTagName] = repoTag.includes(':') ? [repoTag.slice(0, repoTag.lastIndexOf(':')), repoTag.slice(repoTag.lastIndexOf(':') + 1)] : [repoTag, 'latest'];
 
 const configPath = m.Config;

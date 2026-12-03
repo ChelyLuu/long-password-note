@@ -77,7 +77,7 @@ export interface BookItem {
   createdAt: string; updatedAt: string;
 }
 export interface LedgerItem {
-  id: string; type: 'income' | 'expense' | 'transfer'; amount: number; category: string;
+  id: string; type: 'income' | 'expense' | 'transfer' | 'adjust'; amount: number; category: string;
   account: string; toAccount?: string; note: string; date: string; createdAt: string; updatedAt: string;
   bookId: string;
   userId?: string; createdBy?: string; creatorId?: string;

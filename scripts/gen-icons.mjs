@@ -156,6 +156,8 @@ function writeRaw(file, buf, label) {
   outputs.push(`${path.relative(ROOT, file)} (${label})`);
 }
 for (const s of [64, 192, 256, 512]) write(path.join(ROOT, 'web/public/icons', `icon-${s}.png`), s);
+// 应用市场（AGC）要求 216x216 或 1024x1024，单独输出大图供上架使用
+write(path.join(ROOT, 'dist/icon-1024.png'), 1024);
 write(path.join(ROOT, 'deploy/fnos/long-password-note/ICON.PNG'), 64);
 write(path.join(ROOT, 'deploy/fnos/long-password-note/ICON_256.PNG'), 256);
 write(path.join(ROOT, 'deploy/fnos/long-password-note/app/ui/images/icon-64.png'), 64);

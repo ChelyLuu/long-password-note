@@ -71,7 +71,7 @@ async function main() {
   fs.copyFileSync(nodeBin, path.join(APP, 'runtime', 'node'));
 
   const manifest = fs.readFileSync(path.join(PKG_DIR, 'manifest'), 'utf8');
-  const version = /^version\s*=\s*(.+)$/m.exec(manifest)?.[1]?.trim() || '1.2.23';
+  const version = /^version\s*=\s*(.+)$/m.exec(manifest)?.[1]?.trim() || '1.2.24';
   const produced = path.join(ROOT, 'long-password-note.fpk');
 
   try {

@@ -1,5 +1,5 @@
 param(
-  [string]$Image = "long-password-note:1.2.23",
+  [string]$Image = "long-password-note:1.2.24",
   [string]$NodeImage = $env:NODE_IMAGE,
   [switch]$SaveTar
 )
@@ -13,10 +13,10 @@ if ($NodeImage) {
   docker build -f deploy/docker/Dockerfile -t $Image .
 }
 if ($SaveTar) {
-  $out = Join-Path $root 'dist/long-password-note-1.2.23-image.tar'
+  $out = Join-Path $root 'dist/long-password-note-1.2.24-image.tar'
   New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
   Write-Host "==> 导出离线镜像到 $out"
   docker save -o $out $Image
-  Write-Host "    目标主机上执行：docker load -i long-password-note-1.2.23-image.tar（飞牛请用 npm run pack:fpk 生成原生应用包）"
+  Write-Host "    目标主机上执行：docker load -i long-password-note-1.2.24-image.tar（飞牛请用 npm run pack:fpk 生成原生应用包）"
 }
 Write-Host "==> 完成"

@@ -7,7 +7,7 @@ import EmptyState from '../../components/EmptyState.vue';
 import { api } from '../../api';
 import { session, go, toast } from '../../state';
 import { t } from '../../locales';
-import { money, formatDate, relativeTime, monthKey, monthLabel } from '../../utils/format';
+import { money, formatDate, relativeTime } from '../../utils/format';
 import type { VaultItem, NoteItem, AuditItem } from '../../types';
 
 const stats = reactive({ vault: 0, ledger: 0, notes: 0, audits: 0 });
@@ -16,7 +16,7 @@ const notes = ref<NoteItem[]>([]);
 const allNotes = ref<NoteItem[]>([]);
 const activity = ref<AuditItem[]>([]);
 const trend = ref<{ date: string; value: number }[]>([]);
-const accountItems = ref<{ type: string; amount: number; account?: string; toAccount?: string }[]>([]);
+const accountBalances = ref<{ name: string; amount: number }[]>([]);
 const spent = ref(0);
 const loading = ref(true);
 
@@ -52,27 +52,16 @@ const weeklyNotes = computed(() => {
 });
 // trend 固定返回 14 天，全为 0 时也应显示空态
 const hasTrendData = computed(() => trend.value.some((x) => Number(x.value) > 0));
-// 当月各账户结余：收入 − 支出。正数为结余、负数为欠款；环形图按结余绝对值计算占比
+// 各账户累计结余：收入 − 支出，包含历史月份；环形图按结余绝对值计算占比
 // 转账：转出账户 −金额，转入账户 +金额；账簿整体结余不受影响
-const accountDonut = computed(() => {
-  const map = new Map<string, number>();
-  for (const i of accountItems.value) {
-    const amt = Number(i.amount) || 0;
-    if (i.type === 'transfer') {
-      const from = i.account || t('ledger.accountNone');
-      const to = i.toAccount || t('ledger.accountNone');
-      map.set(from, (map.get(from) || 0) - amt);
-      map.set(to, (map.get(to) || 0) + amt);
-      continue;
-    }
-    const name = i.account || t('ledger.accountNone');
-    map.set(name, (map.get(name) || 0) + (i.type === 'income' ? amt : -amt));
-  }
-  return [...map.entries()]
-    .map(([name, net]) => ({ name, value: Math.abs(Math.round(net * 100) / 100), amount: Math.round(net * 100) / 100 }))
-    .filter((x) => x.value > 0)
-    .sort((a, b) => b.value - a.value);
-});
+const accountDonut = computed(() => accountBalances.value
+  .map((row) => ({
+    name: row.name || t('ledger.accountNone'),
+    value: Math.abs(Number(row.amount) || 0),
+    amount: Number(row.amount) || 0
+  }))
+  .filter((x) => x.value > 0)
+  .sort((a, b) => b.value - a.value));
 const hasAccountData = computed(() => accountDonut.value.length > 0);
 const lastActivity = computed(() => {
   const time = activity.value[0]?.createdAt;
@@ -82,9 +71,8 @@ const lastActivity = computed(() => {
 async function load() {
   loading.value = true;
   try {
-    const [profile, summary, accounts, v, n] = await Promise.all([
+    const [profile, summary, v, n] = await Promise.all([
       api<any>('/api/profile'), api<any>('/api/ledger/summary'),
-      api<{ type: string; amount: number; account?: string; toAccount?: string }[]>(`/api/ledger?month=${monthKey()}`),
       api<VaultItem[]>('/api/vault'), api<NoteItem[]>('/api/notes')
     ]);
     stats.vault = profile.stats.vault;
@@ -94,7 +82,7 @@ async function load() {
     activity.value = profile.activity || [];
     spent.value = summary.expense;
     trend.value = summary.trend || [];
-    accountItems.value = accounts || [];
+    accountBalances.value = summary.accountBalances || [];
     vaults.value = v.filter((x) => x.favorite).slice(0, 5);
     if (!vaults.value.length) vaults.value = v.slice(0, 5);
     allNotes.value = n;
@@ -122,7 +110,7 @@ onMounted(load);
     </div>
 
     <div class="card mt-16">
-      <div class="card-head"><div><h3>{{ t('ledger.byAccount') }}</h3><p>{{ monthLabel(monthKey()) }}</p></div><Icon name="pie" :size="17" class="dim" /></div>
+      <div class="card-head"><div><h3>{{ t('ledger.byAccount') }}</h3><p>{{ t('ledger.cumulative') }}</p></div><Icon name="pie" :size="17" class="dim" /></div>
       <div class="card-body">
         <div v-if="loading" class="skeleton" style="height:140px" />
         <EmptyState v-else-if="!hasAccountData" icon="pie" :title="t('c.empty')" :hint="t('ledger.emptyHint')" />

@@ -281,7 +281,7 @@ export async function bootstrap() {
 
   const meta = await refreshMeta();
   if (!meta) {
-    session.meta = { app: 'LongPasswordNote', version: '1.2.23', siteName: '龙密记', siteHeadline: '密码 · 笔记 · 记账，一处安心收纳', siteSubtitle: '', defaultLang: 'zh-CN', defaultTheme: 'system', defaultAccent: '#6366f1', allowRegistration: false, maintenance: false, sessionMinutes: 720, minPasswordLength: 8, demo: {} } as Meta;
+    session.meta = { app: 'LongPasswordNote', version: '1.2.24', siteName: '龙密记', siteHeadline: '密码 · 笔记 · 记账，一处安心收纳', siteSubtitle: '', defaultLang: 'zh-CN', defaultTheme: 'system', defaultAccent: '#6366f1', allowRegistration: false, maintenance: false, sessionMinutes: 720, minPasswordLength: 8, demo: {} } as Meta;
     applySiteMeta(session.meta);
   }
   applyAppearance();

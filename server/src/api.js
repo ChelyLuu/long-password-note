@@ -185,14 +185,17 @@ function normalizeLedgerDate(v) {
   return `${m[1]}-${m[2]}-${m[3]} ${m[4] || '00'}:${m[5] || '00'}:${m[6] || '00'}`;
 }
 function ledgerFields(body) {
-  const type = ['income', 'expense', 'transfer'].includes(body.type) ? body.type : 'expense';
+  const type = ['income', 'expense', 'transfer', 'adjust'].includes(body.type) ? body.type : 'expense';
   const account = str(body.account, 60) || '默认账户';
   const toAccount = type === 'transfer' ? str(body.toAccount, 60) : '';
   if (type === 'transfer' && (!toAccount || toAccount === account)) fail(400, '转出账户与转入账户不能相同');
+  const rawAmount = Math.round(num(body.amount) * 100) / 100;
+  if (type === 'adjust' && !rawAmount) fail(400, '校准金额不能为 0');
   return {
     type,
-    amount: Math.max(0, Math.round(num(body.amount) * 100) / 100),
-    category: type === 'transfer' ? '转账' : (str(body.category, 40) || '其他'),
+    // 校准记录保存带符号的差额（正为增加、负为减少），其余类型恒为正数
+    amount: type === 'adjust' ? rawAmount : Math.max(0, rawAmount),
+    category: type === 'transfer' ? '转账' : type === 'adjust' ? '余额校准' : (str(body.category, 40) || '其他'),
     account,
     toAccount,
     note: str(body.note, 500),
@@ -961,6 +964,47 @@ export function createApi(store) {
     // 按账户筛选时，转账计入该账户的收入/支出；整体统计时转账不影响收入/支出
     const income = incomeBase + transferIn;
     const expense = expenseBase + transferOut;
+    // 累计结余：把所选月份之前的记录一并计入，避免跨月后从零重算；
+    // 整体统计时转账属于账簿内部流动不计入，按账户统计时计入该账户
+    let opening = 0;
+    let cumulative = 0;
+    for (const l of accountAll) {
+      const key = String(l.date || '').slice(0, 7);
+      if (!key || key > month) continue;
+      let delta = 0;
+      if (l.type === 'income') delta = l.amount;
+      else if (l.type === 'expense') delta = -l.amount;
+      else if (l.type === 'adjust') delta = Number(l.amount) || 0;
+      else if (l.type === 'transfer' && account) {
+        if (l.toAccount === account) delta = l.amount;
+        else if (l.account === account) delta = -l.amount;
+      }
+      cumulative += delta;
+      if (key < month) opening += delta;
+    }
+    // 各账户累计余额（截至所选月份）：供首页账户分布图使用，转账在账户间对冲
+    const accountTotals = new Map();
+    for (const l of all) {
+      const key = String(l.date || '').slice(0, 7);
+      if (!key || key > month) continue;
+      const amt = Number(l.amount) || 0;
+      if (l.type === 'transfer') {
+        const from = l.account || '';
+        const to = l.toAccount || '';
+        accountTotals.set(from, (accountTotals.get(from) || 0) - amt);
+        accountTotals.set(to, (accountTotals.get(to) || 0) + amt);
+        continue;
+      }
+      const name = l.account || '';
+      if (l.type === 'adjust') {
+        accountTotals.set(name, (accountTotals.get(name) || 0) + amt);
+        continue;
+      }
+      accountTotals.set(name, (accountTotals.get(name) || 0) + (l.type === 'income' ? amt : -amt));
+    }
+    const accountBalances = [...accountTotals.entries()]
+      .map(([name, amount]) => ({ name, amount: round(amount) }))
+      .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
     const byCategory = {};
     for (const l of list.filter((x) => x.type === 'expense')) byCategory[l.category] = (byCategory[l.category] || 0) + l.amount;
     const dayExpense = new Map();
@@ -996,7 +1040,11 @@ export function createApi(store) {
       monthTrend.push({ date: key, value: round(dayExpense.get(key) || 0) });
     }
     return {
-      month, income: round(income), expense: round(expense), balance: round(income - expense),
+      month, income: round(income), expense: round(expense),
+      opening: round(opening),
+      net: round(income - expense),
+      balance: round(cumulative),
+      accountBalances,
       transferIn: round(transferIn), transferOut: round(transferOut),
       count: list.length,
       byCategory: Object.entries(byCategory).map(([name, value]) => ({ name, value: round(value) })).sort((a, b) => b.value - a.value),

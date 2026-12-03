@@ -378,7 +378,7 @@ onMounted(async () => {
       </div>
 
       <div class="card">
-        <div class="card-head"><h3><Icon name="info" :size="16" style="vertical-align:-3px;margin-right:7px" />{{ t('set.about') }}</h3><span class="badge accent">v{{ session.meta?.version || '1.2.23' }}</span></div>
+        <div class="card-head"><h3><Icon name="info" :size="16" style="vertical-align:-3px;margin-right:7px" />{{ t('set.about') }}</h3><span class="badge accent">v{{ session.meta?.version || '1.2.24' }}</span></div>
         <div class="card-body">
           <p class="muted fs-13 mb-16">{{ t('set.aboutText') }}</p>
           <div class="release-block" v-if="changelogItems.length || updatedAtText">

@@ -1,6 +1,6 @@
 {
   "name": "@lpn/server",
-  "version": "1.2.23",
+  "version": "1.2.24",
   "private": true,
   "type": "module",
   "main": "src/index.js",

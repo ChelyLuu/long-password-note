@@ -51,14 +51,29 @@ const detailModified = computed(() => {
   return !!d.updatedBy || !!(d.updatedAt && d.createdAt && d.updatedAt !== d.createdAt);
 });
 function openDetail(item: LedgerItem) { detail.value = item; }
-function ledgerTypeLabel(item: LedgerItem) { return item.type === 'income' ? t('c.income') : item.type === 'transfer' ? t('c.transfer') : t('c.expense'); }
+function ledgerTypeLabel(item: LedgerItem) {
+  if (item.type === 'income') return t('c.income');
+  if (item.type === 'transfer') return t('c.transfer');
+  if (item.type === 'adjust') return t('c.adjust');
+  return t('c.expense');
+}
 function ledgerMeta(item: LedgerItem) {
   if (item.type === 'transfer') return [item.account, item.toAccount].filter(Boolean).join(' → ');
   return [item.category, item.account].filter(Boolean).join(' · ');
 }
 function ledgerTitle(item: LedgerItem) { return item.note || ledgerMeta(item); }
 function ledgerSubtitle(item: LedgerItem) { return item.note ? ledgerMeta(item) : ''; }
-function ledgerIcon(item: LedgerItem) { return item.type === 'transfer' ? 'arrowRight' : catIcon(item.category); }
+function ledgerIcon(item: LedgerItem) {
+  if (item.type === 'transfer') return 'arrowRight';
+  if (item.type === 'adjust') return 'sliders';
+  return catIcon(item.category);
+}
+// 金额符号：转账不显示正负；校准按正负号展示，其余按收入/支出
+function amountSign(item: LedgerItem) {
+  if (item.type === 'transfer') return '';
+  if (item.type === 'adjust') return item.amount >= 0 ? '+' : '−';
+  return item.type === 'income' ? '+' : '−';
+}
 
 const activeBook = computed(() => books.value.find((b) => b.id === activeBookId.value) || null);
 const canWrite = computed(() => canWriteLevel(activeBook.value?.permission));
@@ -90,6 +105,10 @@ const bookOptions = computed<SelectOption[]>(() => [
   }))
 ]);
 const categoryOptions = computed<SelectOption[]>(() => categories.value.map((c: LabelItem) => ({ value: c.value, label: c.value, icon: c.icon || 'receipt' })));
+const adjustDirOptions = computed<SelectOption[]>(() => [
+  { value: 'increase', label: t('ledger.adjustIncrease'), icon: 'trendingUp' },
+  { value: 'decrease', label: t('ledger.adjustDecrease'), icon: 'trendingDown' }
+]);
 const accountOptions = computed<SelectOption[]>(() => {
   const map = new Map<string, string>();
   (session.user?.prefs?.accounts || []).forEach((a: LabelItem) => map.set(a.value, a.icon || 'wallet'));
@@ -101,7 +120,7 @@ const accountOptions = computed<SelectOption[]>(() => {
   return [...map.entries()].map(([v, ic]) => ({ value: v, label: v, icon: ic }));
 });
 
-const emptyForm = () => ({ type: 'expense' as 'income' | 'expense' | 'transfer', amount: 0, category: '餐饮', account: '微信支付', toAccount: '', note: '', date: localDateTime() });
+const emptyForm = () => ({ type: 'expense' as 'income' | 'expense' | 'transfer' | 'adjust', adjustDir: 'increase' as 'increase' | 'decrease', amount: 0, category: '餐饮', account: '微信支付', toAccount: '', note: '', date: localDateTime() });
 const form = reactive(emptyForm());
 
 /**
@@ -246,9 +265,16 @@ function openCreate() {
 }
 function openEdit(i: LedgerItem) {
   if (!canWrite.value) { toast(t('books.readOnly'), 'error'); return; }
-  editing.value = i; Object.assign(form, { ...i, toAccount: i.toAccount || '' }); amountText.value = i.amount ? String(i.amount) : ''; modal.value = true;
+  editing.value = i;
+  Object.assign(form, {
+    ...i,
+    toAccount: i.toAccount || '',
+    adjustDir: i.type === 'adjust' && i.amount < 0 ? 'decrease' : 'increase',
+    amount: i.type === 'adjust' ? Math.abs(i.amount) : i.amount
+  });
+  amountText.value = form.amount ? String(form.amount) : ''; modal.value = true;
 }
-function switchType(type: 'income' | 'expense' | 'transfer') {
+function switchType(type: 'income' | 'expense' | 'transfer' | 'adjust') {
   form.type = type;
   if (type === 'transfer') {
     form.category = '转账';
@@ -257,6 +283,7 @@ function switchType(type: 'income' | 'expense' | 'transfer') {
     }
     return;
   }
+  if (type === 'adjust') { form.category = '余额校准'; return; }
   const list = session.user?.prefs?.categories?.[type] || [];
   if (!list.some((c) => c.value === form.category)) form.category = list[0]?.value || '其他';
 }
@@ -282,7 +309,12 @@ async function save() {
   if (!canWrite.value) { toast(t('books.readOnly'), 'error'); return; }
   saving.value = true;
   try {
-    const payload = { ...form, bookId: activeBookId.value };
+    const payload = {
+      ...form,
+      bookId: activeBookId.value,
+      // 校准记录按方向转成带符号差额，其余类型原样提交
+      amount: form.type === 'adjust' && form.adjustDir === 'decrease' ? -form.amount : form.amount
+    };
     if (editing.value) await api(`/api/ledger/${editing.value.id}`, { method: 'PUT', body: payload });
     else await api('/api/ledger', { method: 'POST', body: payload });
     modal.value = false; toast(editing.value ? t('c.updated') : t('c.created'));
@@ -439,6 +471,7 @@ onUnmounted(() => {
           <button :class="{ active: typeFilter === 'expense' }" @click="typeFilter = 'expense'">{{ t('c.expense') }}</button>
           <button :class="{ active: typeFilter === 'income' }" @click="typeFilter = 'income'">{{ t('c.income') }}</button>
           <button :class="{ active: typeFilter === 'transfer' }" @click="typeFilter = 'transfer'">{{ t('c.transfer') }}</button>
+          <button :class="{ active: typeFilter === 'adjust' }" @click="typeFilter = 'adjust'">{{ t('c.adjust') }}</button>
         </div>
         <SelectMenu v-model="accountFilter" class="account-filter" :options="accountFilterOptions" size="sm" :aria-label="t('ledger.accountFilter')" />
       </div>
@@ -490,7 +523,7 @@ onUnmounted(() => {
             <div v-for="i in list" :key="i.id" class="ledger-row" @click="openDetail(i)">
               <div class="ledger-icon" :class="{ income: i.type === 'income', transfer: i.type === 'transfer' }"><Icon :name="ledgerIcon(i)" /></div>
               <div class="ledger-main"><b>{{ ledgerTitle(i) }}</b><span v-if="ledgerSubtitle(i)">{{ ledgerSubtitle(i) }}</span></div>
-              <div class="ledger-amount" :class="{ income: i.type === 'income', transfer: i.type === 'transfer' }">{{ i.type === 'transfer' ? '' : (i.type === 'income' ? '+' : '−') }}{{ money(i.amount) }}</div>
+              <div class="ledger-amount" :class="{ income: i.type === 'income', transfer: i.type === 'transfer' }">{{ amountSign(i) }}{{ money(Math.abs(i.amount)) }}</div>
               <template v-if="canWrite">
                 <button class="icon-btn sm" @click.stop="openEdit(i)"><Icon name="pencil" :size="15" /></button>
                 <button v-if="canDeleteItem(i)" class="icon-btn sm" style="color:var(--red)" @click.stop="remove(i)"><Icon name="trash" :size="15" /></button>
@@ -506,6 +539,7 @@ onUnmounted(() => {
         <button style="flex:1;justify-content:center" :class="{ active: form.type === 'expense' }" @click="switchType('expense')"><Icon name="trendingDown" /> {{ t('c.expense') }}</button>
         <button style="flex:1;justify-content:center" :class="{ active: form.type === 'income' }" @click="switchType('income')"><Icon name="trendingUp" /> {{ t('c.income') }}</button>
         <button style="flex:1;justify-content:center" :class="{ active: form.type === 'transfer' }" @click="switchType('transfer')"><Icon name="arrowRight" /> {{ t('c.transfer') }}</button>
+        <button style="flex:1;justify-content:center" :class="{ active: form.type === 'adjust' }" @click="switchType('adjust')"><Icon name="sliders" /> {{ t('c.adjust') }}</button>
       </div>
       <div class="form-grid">
         <div class="field full">
@@ -538,7 +572,10 @@ onUnmounted(() => {
             </div>
           </div>
         </div>
-        <div v-if="form.type !== 'transfer'" class="field"><label class="field-label">{{ t('c.category') }}</label><SelectMenu v-model="form.category" :options="categoryOptions" :aria-label="t('c.category')" /></div>
+        <div v-if="form.type !== 'transfer' && form.type !== 'adjust'" class="field"><label class="field-label">{{ t('c.category') }}</label><SelectMenu v-model="form.category" :options="categoryOptions" :aria-label="t('c.category')" /></div>
+        <div v-if="form.type === 'adjust'" class="field"><label class="field-label">{{ t('ledger.adjustDir') }}</label>
+          <SelectMenu v-model="form.adjustDir" :options="adjustDirOptions" :aria-label="t('ledger.adjustDir')" />
+        </div>
         <div class="field"><label class="field-label">{{ form.type === 'transfer' ? t('ledger.fromAccount') : t('c.account') }}</label><SelectMenu v-model="form.account" :options="accountOptions" :aria-label="form.type === 'transfer' ? t('ledger.fromAccount') : t('c.account')" /></div>
         <div v-if="form.type === 'transfer'" class="field"><label class="field-label">{{ t('ledger.toAccount') }}</label><SelectMenu v-model="form.toAccount" :options="accountOptions" :aria-label="t('ledger.toAccount')" /></div>
         <div class="field full"><label class="field-label">{{ t('c.date') }}</label><DatePicker v-model="form.date" with-time :placeholder="t('c.date')" /></div>
@@ -557,7 +594,7 @@ onUnmounted(() => {
         <div class="row mb-16" style="gap:11px">
           <div class="ledger-icon" :class="{ income: detail.type === 'income', transfer: detail.type === 'transfer' }"><Icon :name="ledgerIcon(detail)" /></div>
           <div class="ledger-main"><b>{{ ledgerTitle(detail) }}</b><span v-if="ledgerSubtitle(detail)">{{ ledgerSubtitle(detail) }}</span></div>
-          <div class="ledger-amount" :class="{ income: detail.type === 'income', transfer: detail.type === 'transfer' }" style="font-size:17px;white-space:nowrap;margin-left:auto">{{ detail.type === 'transfer' ? '' : (detail.type === 'income' ? '+' : '−') }}{{ money(detail.amount) }}</div>
+          <div class="ledger-amount" :class="{ income: detail.type === 'income', transfer: detail.type === 'transfer' }" style="font-size:17px;white-space:nowrap;margin-left:auto">{{ amountSign(detail) }}{{ money(Math.abs(detail.amount)) }}</div>
         </div>
         <div class="kv"><span>{{ t('c.type') }}</span><b>{{ ledgerTypeLabel(detail) }}</b></div>
         <template v-if="detail.type === 'transfer'">
