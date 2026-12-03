@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>龙密记 隐私政策</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px;
+         font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+         line-height: 1.85; font-size: 15px; color: #1f2329; background: #fff; }
+  h1 { font-size: 24px; margin-bottom: 4px; }
+  h2 { font-size: 18px; margin-top: 36px; padding-bottom: 6px; border-bottom: 1px solid #e5e7eb; }
+  h3 { font-size: 15px; margin-top: 20px; }
+  p, li { color: #3c434e; }
+  ul { padding-left: 22px; }
+  .meta { color: #6b7280; font-size: 13px; margin-bottom: 28px; }
+  .note { background: #f3f6fb; border-left: 3px solid #4a7ddb; padding: 12px 16px; border-radius: 4px; }
+  a { color: #2f6bd8; word-break: break-all; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
+  th, td { border: 1px solid #e5e7eb; padding: 8px 12px; text-align: left; }
+  th { background: #f7f8fa; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #14171c; color: #e6e9ee; }
+    p, li { color: #c3cad4; }
+    h2 { border-bottom-color: #2a3038; }
+    .note { background: #1b2230; border-left-color: #4a7ddb; }
+    th { background: #1d222a; }
+    th, td { border-color: #2a3038; }
+    a { color: #7aa7f0; }
+  }
+</style>
+</head>
+<body>
+
+<h1>龙密记 隐私政策</h1>
+<p class="meta">更新日期：2026 年 12 月 3 日 &nbsp;|&nbsp; 生效日期：2026 年 12 月 3 日 &nbsp;|&nbsp; 版本：1.0</p>
+
+<p>欢迎使用<strong>龙密记</strong>（以下简称"本应用"）。本应用是一款运行在你自己 NAS 设备上的隐私工具，提供密码管理、加密笔记与家庭记账功能。我们深知个人信息安全的重要性，本政策将说明本应用如何处理你的信息。</p>
+
+<div class="note">
+<strong>核心原则：你的数据只属于你。</strong>本应用所有业务数据均存储在你自己部署的 NAS 设备本地，开发者不运营任何服务器，不收集、不上传、不分析你的任何个人数据。
+</div>
+
+<h2>一、开发者与联系方式</h2>
+<ul>
+  <li>应用名称：龙密记</li>
+  <li>开发者：ChelyLuu（个人开发者）</li>
+  <li>联系与反馈渠道：<a href="https://github.com/ChelyLuu/long-password-note/issues">https://github.com/ChelyLuu/long-password-note/issues</a></li>
+</ul>
+<p>如你对本政策或个人信息处理有任何疑问、意见或投诉，可通过上述渠道与我们联系，我们将在 15 个工作日内回复。</p>
+
+<h2>二、我们如何处理你的信息</h2>
+<h3>2.1 数据存储位置</h3>
+<p>本应用为<strong>自托管（self-hosted）架构</strong>。你需要先在自己的 NAS 设备上部署服务端，移动端与桌面端再连接该服务端使用。所有数据均保存在你的 NAS 本地磁盘中，不经过任何第三方服务器。</p>
+
+<h3>2.2 涉及的信息类型</h3>
+<table>
+  <tr><th>信息类型</th><th>用途</th><th>存储位置</th><th>是否上传开发者</th></tr>
+  <tr><td>账号用户名、密码哈希</td><td>登录鉴权</td><td>你的 NAS 本地</td><td>否</td></tr>
+  <tr><td>密码库条目</td><td>密码管理</td><td>你的 NAS 本地（加密）</td><td>否</td></tr>
+  <tr><td>笔记内容</td><td>加密笔记</td><td>你的 NAS 本地（加密）</td><td>否</td></tr>
+  <tr><td>账簿、账户与收支记录</td><td>家庭记账</td><td>你的 NAS 本地</td><td>否</td></tr>
+  <tr><td>操作审计日志</td><td>供你自查账号活动</td><td>你的 NAS 本地</td><td>否</td></tr>
+</table>
+
+<h3>2.3 我们不收集的信息</h3>
+<ul>
+  <li>不收集设备识别码、IMEI、MAC 地址、广告标识符</li>
+  <li>不收集位置信息、通讯录、短信、通话记录、相册</li>
+  <li>不收集使用行为统计数据，无埋点、无崩溃上报</li>
+  <li>不接入任何第三方统计、广告或推送 SDK</li>
+</ul>
+
+<h2>三、设备权限使用说明</h2>
+<table>
+  <tr><th>权限</th><th>使用目的</th><th>是否可拒绝</th></tr>
+  <tr><td>网络访问</td><td>连接你自己部署的 NAS 服务端，同步与读取数据</td><td>拒绝后无法使用核心功能</td></tr>
+  <tr><td>生物识别（指纹 / 人脸）</td><td>本地快速解锁应用，替代输入主密码</td><td>可拒绝，改用密码解锁</td></tr>
+  <tr><td>通知</td><td>备忘与提醒事项的本地通知</td><td>可拒绝，不影响其他功能</td></tr>
+</table>
+<p>生物识别信息由系统安全区域处理，本应用不读取、不存储你的指纹或人脸原始数据。</p>
+
+<h2>四、信息的共享、转让与公开披露</h2>
+<ul>
+  <li>我们不会向任何第三方共享、转让你的个人信息。</li>
+  <li>我们不会公开披露你的个人信息。</li>
+  <li>本应用不含第三方广告、统计或社交分享组件，不存在向第三方 SDK 传输数据的情形。</li>
+</ul>
+
+<h2 id="rights">五、你的权利</h2>
+<h3>5.1 访问与导出</h3>
+<p>你可在应用内随时查看全部数据，并通过备份功能将数据导出保存到你指定的位置。</p>
+<h3>5.2 更正与删除</h3>
+<p>你可在应用内修改或删除任意条目。删除账号或卸载应用后，可一并删除 NAS 上的应用数据目录，数据即被彻底移除，开发者无任何副本。</p>
+<h3>5.3 撤回授权</h3>
+<p>你可在系统设置中随时关闭网络、生物识别、通知等权限。关闭生物识别不影响密码解锁方式。</p>
+<h3>5.4 注销</h3>
+<p>你可通过删除 NAS 上的应用数据完成注销。由于数据完全由你自持，注销无需向开发者申请。</p>
+
+<h2>六、信息安全保护</h2>
+<ul>
+  <li>密码库与笔记内容采用加密方式存储，密钥由你的主密码派生。</li>
+  <li>主密码仅保存在你自己的设备与 NAS 上，开发者无法获取，也无法替你找回。</li>
+  <li>请妥善保管主密码并定期备份。因主密码遗失导致的数据无法解密，开发者不承担责任。</li>
+</ul>
+
+<h2>七、未成年人保护</h2>
+<p>本应用不面向未成年人提供服务，不主动收集未成年人个人信息。若你发现未成年人使用了本应用，可通过上述渠道联系我们。</p>
+
+<h2>八、开源与透明度</h2>
+<p>本应用源代码以 MIT 许可证开源，你可随时审查其数据处理逻辑：</p>
+<p><a href="https://github.com/ChelyLuu/long-password-note">https://github.com/ChelyLuu/long-password-note</a></p>
+
+<h2>九、本政策的更新</h2>
+<p>本政策可能随功能调整而更新。更新后我们会在本页面公布，并修改顶部"更新日期"。重大变更将在应用内以显著方式提示。你继续使用本应用即表示接受更新后的政策。</p>
+
+<p class="meta" style="margin-top:40px">龙密记 · 把密码、笔记和账本都放在你自己的 NAS 上</p>
+
+</body>
+</html>
