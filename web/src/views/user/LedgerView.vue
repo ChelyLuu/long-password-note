@@ -13,8 +13,8 @@ import { confirm, toast, session, consumeQuickCreate, pendingCreate } from '../.
 import { t } from '../../locales';
 import { money, toCSV, downloadText, monthKey, monthLabel, formatDate, localDateTime } from '../../utils/format';
 import { evaluateAmountExpression } from '../../utils/calculator';
-import { canWrite as canWriteLevel, isOwner as isOwnerLevel, canDeleteRecord } from '../../utils/permission';
-import type { LedgerItem, BookItem, SelectOption, LabelItem } from '../../types';
+import { canWrite as canWriteLevel, isOwner as isOwnerLevel, canDeleteRecord, canEditRecord } from '../../utils/permission';
+import type { LedgerItem, BookItem, BookAccount, BookCategory, SelectOption, LabelItem } from '../../types';
 
 const BOOK_ICONS = ['book', 'wallet', 'briefcase', 'heart', 'home', 'users', 'coins', 'receipt'];
 const BOOK_COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#ef4444', '#14b8a6', '#64748b', '#84cc16'];
@@ -36,6 +36,8 @@ const books = ref<BookItem[]>([]);
 const activeBookId = ref(localStorage.getItem('lpn.book') || '');
 const bookModal = ref(false);
 const shareModal = ref(false);
+const shareTab = ref<'members' | 'entities'>('members');
+function openShare(tab: 'members' | 'entities') { shareTab.value = tab; shareModal.value = true; }
 const bookSaving = ref(false);
 const emptyBookForm = () => ({ id: '', name: '', icon: 'book', color: '#6366f1' });
 const bookForm = reactive(emptyBookForm());
@@ -58,14 +60,18 @@ function ledgerTypeLabel(item: LedgerItem) {
   return t('c.expense');
 }
 function ledgerMeta(item: LedgerItem) {
-  if (item.type === 'transfer') return [item.account, item.toAccount].filter(Boolean).join(' → ');
-  return [item.category, item.account].filter(Boolean).join(' · ');
+  if (item.type === 'transfer') return [accountDisplay(item.account, item.accountId), accountDisplay(item.toAccount || '', item.toAccountId)].filter(Boolean).join(' → ');
+  return [item.category, accountDisplay(item.account, item.accountId)].filter(Boolean).join(' · ');
 }
 function ledgerTitle(item: LedgerItem) { return item.note || ledgerMeta(item); }
 function ledgerSubtitle(item: LedgerItem) { return item.note ? ledgerMeta(item) : ''; }
 function ledgerIcon(item: LedgerItem) {
   if (item.type === 'transfer') return 'arrowRight';
   if (item.type === 'adjust') return 'sliders';
+  if (bookEntityMode.value && item.categoryId) {
+    const c = [...categoryList('expense'), ...categoryList('income')].find((x) => x.id === item.categoryId);
+    if (c?.icon) return c.icon;
+  }
   return catIcon(item.category);
 }
 // 金额符号：转账不显示正负；校准按正负号展示，其余按收入/支出
@@ -79,6 +85,7 @@ const activeBook = computed(() => books.value.find((b) => b.id === activeBookId.
 const canWrite = computed(() => canWriteLevel(activeBook.value?.permission));
 const isOwner = computed(() => isOwnerLevel(activeBook.value?.permission));
 const canDeleteItem = (i: LedgerItem) => canDeleteRecord(i, session.user?.id, activeBook.value?.permission);
+const canEditItem = (i: LedgerItem) => canEditRecord(i, session.user?.id, activeBook.value?.permission);
 const ownBooks = computed(() => books.value.filter((b) => !b.shared));
 const sharedBooks = computed(() => books.value.filter((b) => b.shared));
 // 删除中倒计时：每 30 秒刷新一次，避免整点才更新
@@ -104,12 +111,26 @@ const bookOptions = computed<SelectOption[]>(() => [
     description: `${b.ownerName} · ${b.permission === 'edit' ? t('notes.canEdit') : t('notes.readOnly')}`
   }))
 ]);
-const categoryOptions = computed<SelectOption[]>(() => categories.value.map((c: LabelItem) => ({ value: c.value, label: c.value, icon: c.icon || 'receipt' })));
-const adjustDirOptions = computed<SelectOption[]>(() => [
-  { value: 'increase', label: t('ledger.adjustIncrease'), icon: 'trendingUp' },
-  { value: 'decrease', label: t('ledger.adjustDecrease'), icon: 'trendingDown' }
-]);
+// 共享账簿（我共享出去的 + 别人共享给我的）使用账簿级实体；个人未共享账簿沿用个人设置
+const isSharedBook = computed(() => !!activeBook.value && (activeBook.value.shared || (activeBook.value.shareCount || 0) > 0));
+const bookEntityMode = computed(() => isSharedBook.value && Array.isArray(activeBook.value?.accounts));
+const bookAccounts = computed<BookAccount[]>(() => activeBook.value?.accounts || []);
+const bookCategories = computed(() => activeBook.value?.categories || { expense: [], income: [] });
+// 共享账簿中成员账户显示为「成员名 · 账户名」，共用账户不加前缀
+const accountDisplay = (name: string, id?: string) => {
+  if (!bookEntityMode.value) return name;
+  const a = bookAccounts.value.find((x) => x.id === id) || bookAccounts.value.find((x) => x.name === name);
+  if (!a || a.ownerId === 'shared') return a?.name || name;
+  const who = a.ownerId === session.user?.id ? t('ledger.myAccount') : (a.ownerName || '');
+  return who ? `${who} · ${a.name}` : a.name;
+};
+const accountGroup = (a: BookAccount) => a.ownerId === 'shared'
+  ? t('ledger.sharedAccount')
+  : a.ownerId === session.user?.id ? t('ledger.myAccount') : (a.ownerName || '');
 const accountOptions = computed<SelectOption[]>(() => {
+  if (bookEntityMode.value) {
+    return bookAccounts.value.map((a) => ({ value: a.id, label: a.name, icon: a.icon || 'wallet', group: accountGroup(a) }));
+  }
   const map = new Map<string, string>();
   (session.user?.prefs?.accounts || []).forEach((a: LabelItem) => map.set(a.value, a.icon || 'wallet'));
   items.value.forEach((i) => {
@@ -119,8 +140,26 @@ const accountOptions = computed<SelectOption[]>(() => {
   if (!map.size) map.set('微信支付', 'wallet');
   return [...map.entries()].map(([v, ic]) => ({ value: v, label: v, icon: ic }));
 });
+const categoryList = (type: string): BookCategory[] => {
+  if (!bookEntityMode.value || (type !== 'income' && type !== 'expense')) return [];
+  return bookCategories.value[type] || [];
+};
+const categoryOptions = computed<SelectOption[]>(() => {
+  if (bookEntityMode.value) return categoryList(form.type).map((c) => ({ value: c.id, label: c.name, icon: c.icon || 'receipt' }));
+  return (session.user?.prefs?.categories?.[form.type] || []).map((c: LabelItem) => ({ value: c.value, label: c.value, icon: c.icon || 'receipt' }));
+});
+const adjustDirOptions = computed<SelectOption[]>(() => [
+  { value: 'increase', label: t('ledger.adjustIncrease'), icon: 'trendingUp' },
+  { value: 'decrease', label: t('ledger.adjustDecrease'), icon: 'trendingDown' }
+]);
+const hitAccountFilter = (i: LedgerItem, val: string) => {
+  if (!val) return true;
+  return bookEntityMode.value
+    ? (i.accountId === val || i.toAccountId === val)
+    : (i.account === val || i.toAccount === val);
+};
 
-const emptyForm = () => ({ type: 'expense' as 'income' | 'expense' | 'transfer' | 'adjust', adjustDir: 'increase' as 'increase' | 'decrease', amount: 0, category: '餐饮', account: '微信支付', toAccount: '', note: '', date: localDateTime() });
+const emptyForm = () => ({ type: 'expense' as 'income' | 'expense' | 'transfer' | 'adjust', adjustDir: 'increase' as 'increase' | 'decrease', amount: 0, categoryId: '', accountId: '', toAccountId: '', note: '', date: localDateTime() });
 const form = reactive(emptyForm());
 
 /**
@@ -166,25 +205,32 @@ const calcResult = computed<number | null>(() => {
   } catch { return null; }
 });
 
-const categories = computed<LabelItem[]>(() => (session.user?.prefs?.categories?.[form.type] || []));
 const monthAccounts = computed(() => {
+  if (bookEntityMode.value) {
+    const ids = new Set<string>();
+    for (const i of items.value) {
+      if (i.accountId) ids.add(i.accountId);
+      if (i.toAccountId) ids.add(i.toAccountId);
+    }
+    return [...ids].map((id) => bookAccounts.value.find((a) => a.id === id))
+      .filter((a): a is BookAccount => !!a)
+      .map((a) => ({ id: a.id, label: accountDisplay(a.name, a.id), icon: a.icon || 'wallet' }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'zh-CN'));
+  }
   const set = new Set<string>();
   for (const i of items.value) {
     if (i.account) set.add(i.account);
     if (i.toAccount) set.add(i.toAccount);
   }
-  return [...set].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+  return [...set].sort((a, b) => a.localeCompare(b, 'zh-CN'))
+    .map((v) => ({ id: v, label: v, icon: accountOptions.value.find((o) => o.value === v)?.icon || 'wallet' }));
 });
 const accountFilterOptions = computed<SelectOption[]>(() => [
   { value: '', label: t('ledger.accountAll'), icon: 'wallet' },
-  ...monthAccounts.value.map((account) => ({
-    value: account,
-    label: account,
-    icon: accountOptions.value.find((o) => o.value === account)?.icon || 'wallet'
-  }))
+  ...monthAccounts.value.map((a) => ({ value: a.id, label: a.label, icon: a.icon }))
 ]);
 const filtered = computed(() => items.value.filter((i) => (!typeFilter.value || i.type === typeFilter.value)
-  && (!accountFilter.value || i.account === accountFilter.value || i.toAccount === accountFilter.value)
+  && hitAccountFilter(i, accountFilter.value)
   && (!query.value.trim() || [i.note, i.category, i.account, i.toAccount].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()))));
 const grouped = computed(() => {
   const map = new Map<string, LedgerItem[]>();
@@ -200,6 +246,11 @@ const dayTotal = (list: LedgerItem[]) => list.reduce((s, i) => {
   if (i.type !== 'transfer') return s + i.amount;
   // 转账不改变账簿整体合计；按账户筛选时只看该账户的资金流入流出
   if (!accountFilter.value) return s;
+  if (bookEntityMode.value) {
+    if (i.accountId === accountFilter.value) return s - i.amount;
+    if (i.toAccountId === accountFilter.value) return s + i.amount;
+    return s;
+  }
   if (i.account === accountFilter.value) return s - i.amount;
   if (i.toAccount === accountFilter.value) return s + i.amount;
   return s;
@@ -210,7 +261,7 @@ const hasTrendData = computed(() => (summary.value.monthTrend || []).some((x: an
 const trendData = computed(() => (summary.value.monthTrend || []).map((x: any) => ({ date: x.date, value: Number(x.value) || 0 })));
 const avgDaily = computed(() => {
   const days = new Set(items.value
-    .filter((i) => i.type === 'expense' || (accountFilter.value && i.type === 'transfer' && i.account === accountFilter.value))
+    .filter((i) => i.type === 'expense' || (accountFilter.value && i.type === 'transfer' && hitAccountFilter(i, accountFilter.value)))
     .map((i) => (i.date || '').slice(0, 10))).size || 1;
   return summary.value.expense / days;
 });
@@ -259,33 +310,56 @@ function shiftMonth(n: number) {
   const d = new Date(y, m - 1 + n, 1);
   month.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
+const defaultAccountId = () => accountOptions.value[0]?.value || '';
+const defaultCategoryId = (type: 'income' | 'expense') => {
+  if (bookEntityMode.value) return categoryList(type)[0]?.id || '';
+  return session.user?.prefs?.categories?.[type]?.[0]?.value || '其他';
+};
+function accountValue(name?: string, id?: string) {
+  // 个人未共享账簿沿用名称模式（历史记录也可能带实体 id，不能直接用）
+  if (!bookEntityMode.value) return name || '';
+  if (id) return id;
+  return bookAccounts.value.find((a) => a.name === name)?.id || '';
+}
 function openCreate() {
   if (!canWrite.value) { toast(t('books.readOnly'), 'error'); return; }
-  editing.value = null; Object.assign(form, emptyForm()); amountText.value = ''; modal.value = true;
+  editing.value = null;
+  Object.assign(form, emptyForm());
+  form.accountId = defaultAccountId();
+  form.categoryId = defaultCategoryId('expense');
+  amountText.value = ''; modal.value = true;
 }
 function openEdit(i: LedgerItem) {
   if (!canWrite.value) { toast(t('books.readOnly'), 'error'); return; }
+  if (!canEditItem(i)) { toast(t('ledger.noEditShared'), 'error'); return; }
   editing.value = i;
+  const allCats = [...categoryList('expense'), ...categoryList('income')];
   Object.assign(form, {
-    ...i,
-    toAccount: i.toAccount || '',
+    type: i.type,
     adjustDir: i.type === 'adjust' && i.amount < 0 ? 'decrease' : 'increase',
-    amount: i.type === 'adjust' ? Math.abs(i.amount) : i.amount
+    amount: i.type === 'adjust' ? Math.abs(i.amount) : i.amount,
+    note: i.note || '',
+    date: i.date,
+    accountId: accountValue(i.account, i.accountId),
+    toAccountId: accountValue(i.toAccount, i.toAccountId),
+    categoryId: bookEntityMode.value ? (i.categoryId || allCats.find((c) => c.name === i.category)?.id || '') : i.category
   });
+  if (bookEntityMode.value && (i.type === 'income' || i.type === 'expense') && !form.categoryId) {
+    form.categoryId = defaultCategoryId(i.type);
+  }
   amountText.value = form.amount ? String(form.amount) : ''; modal.value = true;
 }
 function switchType(type: 'income' | 'expense' | 'transfer' | 'adjust') {
   form.type = type;
   if (type === 'transfer') {
-    form.category = '转账';
-    if (!form.toAccount || form.toAccount === form.account) {
-      form.toAccount = accountOptions.value.find((o) => o.value !== form.account)?.value || '';
+    form.categoryId = '';
+    if (!form.toAccountId || form.toAccountId === form.accountId) {
+      form.toAccountId = accountOptions.value.find((o) => o.value !== form.accountId)?.value || '';
     }
     return;
   }
-  if (type === 'adjust') { form.category = '余额校准'; return; }
-  const list = session.user?.prefs?.categories?.[type] || [];
-  if (!list.some((c) => c.value === form.category)) form.category = list[0]?.value || '其他';
+  if (type === 'adjust') { form.categoryId = ''; return; }
+  if (!categoryOptions.value.some((o) => o.value === form.categoryId)) form.categoryId = defaultCategoryId(type);
 }
 function toggleCalc() {
   if (calcOpen.value) { calcOpen.value = false; return; }
@@ -305,13 +379,25 @@ function applyCalc() {
 }
 async function save() {
   if (!form.amount || form.amount <= 0) { toast(t('c.required'), 'error'); return; }
-  if (form.type === 'transfer' && (!form.toAccount || form.toAccount === form.account)) { toast(t('ledger.transferInvalid'), 'error'); return; }
+  if (!form.accountId) { toast(t('c.required'), 'error'); return; }
+  if (form.type === 'transfer' && (!form.toAccountId || form.toAccountId === form.accountId)) { toast(t('ledger.transferInvalid'), 'error'); return; }
   if (!canWrite.value) { toast(t('books.readOnly'), 'error'); return; }
   saving.value = true;
   try {
+    const accName = (id: string) => bookEntityMode.value
+      ? (bookAccounts.value.find((a) => a.id === id)?.name || '')
+      : id;
+    const catName = (id: string) => {
+      if (!bookEntityMode.value) return id;
+      return [...categoryList('expense'), ...categoryList('income')].find((c) => c.id === id)?.name || '其他';
+    };
+    const isNormal = form.type === 'income' || form.type === 'expense';
     const payload = {
       ...form,
       bookId: activeBookId.value,
+      account: accName(form.accountId),
+      toAccount: form.type === 'transfer' ? accName(form.toAccountId) : '',
+      category: isNormal ? catName(form.categoryId) : form.type === 'transfer' ? '转账' : '余额校准',
       // 校准记录按方向转成带符号差额，其余类型原样提交
       amount: form.type === 'adjust' && form.adjustDir === 'decrease' ? -form.amount : form.amount
     };
@@ -330,7 +416,7 @@ async function remove(i: LedgerItem) {
   catch (e: any) { toast(e.message, 'error'); }
 }
 function exportCsv() {
-  const rows = items.value.map((i) => [i.date, ledgerTypeLabel(i), i.amount, i.category, i.account, i.toAccount || '', i.note]);
+  const rows = items.value.map((i) => [i.date, ledgerTypeLabel(i), i.amount, i.category, accountDisplay(i.account, i.accountId), i.toAccount ? accountDisplay(i.toAccount, i.toAccountId) : '', i.note]);
   downloadText(toCSV([t('c.date'), t('c.type'), t('c.amount'), t('c.category'), t('c.account'), t('ledger.toAccount'), t('ledger.note')], rows), `long-password-note-ledger-${month.value}.csv`);
   toast(t('c.export') + ' ✓', 'info');
 }
@@ -389,7 +475,7 @@ async function restoreBook(b: BookItem) {
 async function backupBook(b: BookItem) {
   try {
     const data = await api<{ book: BookItem; exportedAt: string; records: LedgerItem[] }>(`/api/books/${b.id}/backup`);
-    const rows = data.records.map((i) => [i.date, ledgerTypeLabel(i), i.amount, i.category, i.account, i.toAccount || '', i.note, i.creatorName || i.creatorUsername || '']);
+    const rows = data.records.map((i) => [i.date, ledgerTypeLabel(i), i.amount, i.category, accountDisplay(i.account, i.accountId), i.toAccount ? accountDisplay(i.toAccount, i.toAccountId) : '', i.note, i.creatorName || i.creatorUsername || '']);
     const csv = toCSV(
       [t('c.date'), t('c.type'), t('c.amount'), t('c.category'), t('c.account'), t('ledger.toAccount'), t('ledger.note'), t('ledger.creator')],
       rows
@@ -448,7 +534,8 @@ onUnmounted(() => {
         </div>
       </div>
       <SelectMenu v-model="activeBookId" class="book-picker" :options="bookOptions" icon="book" :aria-label="t('books.book')" />
-      <button class="btn sm book-share-btn" :disabled="!isOwner" :title="t('books.share')" @click="shareModal = true"><Icon name="share" /><span class="btn-label">{{ t('books.share') }}</span></button>
+      <button class="btn sm book-share-btn" :disabled="!isOwner" :title="t('books.share')" @click="openShare('members')"><Icon name="share" /><span class="btn-label">{{ t('books.share') }}</span></button>
+      <button v-if="isSharedBook" class="btn sm" :title="t('ledger.manageEntities')" @click="openShare('entities')"><Icon name="sliders" /><span class="btn-label">{{ t('ledger.manageEntities') }}</span></button>
       <span v-if="activeBook?.shared" class="badge" :class="activeBook.permission === 'edit' ? 'accent' : 'info'">
         {{ activeBook.permission === 'edit' ? t('notes.canEdit') : t('notes.readOnly') }} · {{ activeBook.ownerName }}
       </span>
@@ -489,6 +576,18 @@ onUnmounted(() => {
       <StatCard icon="pie" tone="amber" :label="t('ledger.avgDaily')" :value="money(avgDaily)" :hint="`${t('ledger.topCategory')}: ${topCategory}`" :loading="loading" />
     </div>
 
+    <div v-if="showStats && !loading" class="balance-breakdown">
+      <div class="bb-item"><span class="bb-label">{{ t('ledger.openingBalance') }}</span><span class="bb-value">{{ money(summary.opening) }}</span></div>
+      <span class="bb-op">+</span>
+      <div class="bb-item"><span class="bb-label">{{ t('ledger.monthNet') }}</span><span class="bb-value" :class="summary.net < 0 ? 'neg' : 'pos'">{{ money(summary.net) }}</span></div>
+      <template v-if="summary.adjustSum">
+        <span class="bb-op">+</span>
+        <div class="bb-item"><span class="bb-label">{{ t('ledger.monthAdjust') }}</span><span class="bb-value" :class="summary.adjustSum < 0 ? 'neg' : 'pos'">{{ money(summary.adjustSum) }}</span></div>
+      </template>
+      <span class="bb-op">=</span>
+      <div class="bb-item bb-end"><span class="bb-label">{{ t('ledger.closingBalance') }}</span><span class="bb-value primary">{{ money(summary.balance) }}</span></div>
+    </div>
+
     <div v-if="showStats" class="grid g-1-2 mt-16">
       <div class="card">
         <div class="card-head"><div><h3>{{ t('ledger.byCategory') }}</h3><p>{{ monthLabel(month) }}</p></div><Icon name="pie" :size="17" class="dim" /></div>
@@ -525,7 +624,7 @@ onUnmounted(() => {
               <div class="ledger-main"><b>{{ ledgerTitle(i) }}</b><span v-if="ledgerSubtitle(i)">{{ ledgerSubtitle(i) }}</span></div>
               <div class="ledger-amount" :class="{ income: i.type === 'income', transfer: i.type === 'transfer' }">{{ amountSign(i) }}{{ money(Math.abs(i.amount)) }}</div>
               <template v-if="canWrite">
-                <button class="icon-btn sm" @click.stop="openEdit(i)"><Icon name="pencil" :size="15" /></button>
+                <button v-if="canEditItem(i)" class="icon-btn sm" @click.stop="openEdit(i)"><Icon name="pencil" :size="15" /></button>
                 <button v-if="canDeleteItem(i)" class="icon-btn sm" style="color:var(--red)" @click.stop="remove(i)"><Icon name="trash" :size="15" /></button>
               </template>
             </div>
@@ -572,12 +671,12 @@ onUnmounted(() => {
             </div>
           </div>
         </div>
-        <div v-if="form.type !== 'transfer' && form.type !== 'adjust'" class="field"><label class="field-label">{{ t('c.category') }}</label><SelectMenu v-model="form.category" :options="categoryOptions" :aria-label="t('c.category')" /></div>
+        <div v-if="form.type !== 'transfer' && form.type !== 'adjust'" class="field"><label class="field-label">{{ t('c.category') }}</label><SelectMenu v-model="form.categoryId" :options="categoryOptions" :aria-label="t('c.category')" /></div>
         <div v-if="form.type === 'adjust'" class="field"><label class="field-label">{{ t('ledger.adjustDir') }}</label>
           <SelectMenu v-model="form.adjustDir" :options="adjustDirOptions" :aria-label="t('ledger.adjustDir')" />
         </div>
-        <div class="field"><label class="field-label">{{ form.type === 'transfer' ? t('ledger.fromAccount') : t('c.account') }}</label><SelectMenu v-model="form.account" :options="accountOptions" :aria-label="form.type === 'transfer' ? t('ledger.fromAccount') : t('c.account')" /></div>
-        <div v-if="form.type === 'transfer'" class="field"><label class="field-label">{{ t('ledger.toAccount') }}</label><SelectMenu v-model="form.toAccount" :options="accountOptions" :aria-label="t('ledger.toAccount')" /></div>
+        <div class="field"><label class="field-label">{{ form.type === 'transfer' ? t('ledger.fromAccount') : t('c.account') }}</label><SelectMenu v-model="form.accountId" :options="accountOptions" :aria-label="form.type === 'transfer' ? t('ledger.fromAccount') : t('c.account')" /></div>
+        <div v-if="form.type === 'transfer'" class="field"><label class="field-label">{{ t('ledger.toAccount') }}</label><SelectMenu v-model="form.toAccountId" :options="accountOptions" :aria-label="t('ledger.toAccount')" /></div>
         <div class="field full"><label class="field-label">{{ t('c.date') }}</label><DatePicker v-model="form.date" with-time :placeholder="t('c.date')" /></div>
         <div class="field full"><label class="field-label">{{ t('ledger.note') }}</label><input v-model="form.note" class="input" :placeholder="t('ledger.note')" /></div>
       </div>
@@ -598,8 +697,8 @@ onUnmounted(() => {
         </div>
         <div class="kv"><span>{{ t('c.type') }}</span><b>{{ ledgerTypeLabel(detail) }}</b></div>
         <template v-if="detail.type === 'transfer'">
-          <div class="kv"><span>{{ t('ledger.fromAccount') }}</span><b>{{ detail.account }}</b></div>
-          <div class="kv"><span>{{ t('ledger.toAccount') }}</span><b>{{ detail.toAccount || '—' }}</b></div>
+          <div class="kv"><span>{{ t('ledger.fromAccount') }}</span><b>{{ accountDisplay(detail.account, detail.accountId) }}</b></div>
+          <div class="kv"><span>{{ t('ledger.toAccount') }}</span><b>{{ detail.toAccount ? accountDisplay(detail.toAccount, detail.toAccountId) : '—' }}</b></div>
         </template>
         <div class="kv"><span>{{ t('c.date') }}</span><b class="mono">{{ formatDate(detail.date, true) }}</b></div>
         <div class="kv"><span>{{ t('ledger.note') }}</span><b>{{ detail.note || '—' }}</b></div>
@@ -667,7 +766,33 @@ onUnmounted(() => {
     </Modal>
 
     <ShareDialog :open="shareModal" resource-type="book" :resource-id="activeBookId" :resource-name="activeBook?.name || ''"
-      :can-manage="isOwner" :owner-name="activeBook?.ownerName" :permission="activeBook?.permission"
+      :can-manage="isOwner" :owner-name="activeBook?.ownerName" :permission="activeBook?.permission" :initial-tab="shareTab"
       @close="shareModal = false" @changed="loadBooks" />
   </div>
 </template>
+
+<style scoped>
+.balance-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 10px 14px;
+  margin-top: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.bb-item { display: flex; flex-direction: column; gap: 2px; }
+.bb-label { color: var(--text-3); font-size: 11px; }
+.bb-value { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.bb-value.pos { color: var(--green); }
+.bb-value.neg { color: var(--red); }
+.bb-value.primary { color: var(--accent); }
+.bb-op { color: var(--text-3); font-weight: 600; }
+.bb-end { margin-left: auto; }
+@media (max-width: 560px) {
+  .bb-end { margin-left: 0; }
+}
+</style>

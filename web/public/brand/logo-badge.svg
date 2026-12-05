@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="base" x1="46" y1="24" x2="210" y2="232" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5B4BE0"/>
+      <stop offset=".5" stop-color="#9333EA"/>
+      <stop offset="1" stop-color="#E23E8C"/>
+    </linearGradient>
+    <linearGradient id="deep" x1="128" y1="118" x2="128" y2="236" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2C0A4C" stop-opacity="0"/>
+      <stop offset="1" stop-color="#2C0A4C" stop-opacity=".5"/>
+    </linearGradient>
+    <linearGradient id="toplight" x1="80" y1="30" x2="160" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <rect x="0" y="0" width="256" height="256" fill="#ffffff"/>
+      <!-- 上弧：灰度 0.4 → 透明度更高 -->
+      <path d="M88 104 C104 93 116 88 128 88 C140 88 152 93 168 104"
+            fill="none" stroke="#666666" stroke-width="13" stroke-linecap="round"/>
+      <!-- 下弧：灰度 0.7 → 透明度更低，更实 -->
+      <path d="M98 132 C109 124 119 121 128 121 C137 121 147 124 158 132"
+            fill="none" stroke="#B3B3B3" stroke-width="11" stroke-linecap="round"/>
+      <!-- 锁孔：纯黑 → 完全镂空 -->
+      <path fill="#000000" d="M128 156 A16 16 0 1 0 128 188 A16 16 0 1 0 128 156 Z"/>
+      <path fill="#000000" d="M128 183 C124 189 117 196 117 202 C117 205 120 208 124 208 H132 C136 208 139 205 139 202 C139 196 132 189 128 183 Z"/>
+    </mask>
+  </defs>
+
+  <g mask="url(#cut)">
+    <path d="M128 22 C160 36 190 48 214 56 V124 C214 182 174 218 128 236 C82 218 42 182 42 124 V56 C66 48 96 36 128 22 Z" fill="url(#base)"/>
+    <path d="M128 22 C160 36 190 48 214 56 V124 C214 182 174 218 128 236 C82 218 42 182 42 124 V56 C66 48 96 36 128 22 Z" fill="url(#toplight)"/>
+    <path d="M128 22 C160 36 190 48 214 56 V124 C214 182 174 218 128 236 C82 218 42 182 42 124 V56 C66 48 96 36 128 22 Z" fill="url(#deep)"/>
+
+    <path d="M128 40 C156 52 182 62 202 69 V123 C202 174 168 205 128 221 C88 205 54 174 54 123 V69 C74 62 100 52 128 40 Z"
+          fill="none" stroke="#ffffff" stroke-opacity=".34" stroke-width="4"/>
+  </g>
+</svg>

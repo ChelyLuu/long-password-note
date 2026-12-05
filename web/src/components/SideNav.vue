@@ -19,6 +19,11 @@ const adminNav = [
   { page: 'backup', icon: 'backup' }, { page: 'system', icon: 'server' }
 ];
 const collapseIcon = computed(() => (ui.sidebarCollapsed && window.innerWidth > 900 ? 'chevronsRight' : 'chevronsLeft'));
+// 窄屏（≤900px）侧栏是抽屉：底部的收合按钮应关闭抽屉，而不是切换桌面端的收合状态
+function toggleSidebar() {
+  if (window.innerWidth <= 900) { ui.mobileNav = false; return; }
+  ui.sidebarCollapsed = !ui.sidebarCollapsed;
+}
 const groups = computed(() => {
   if (route.value.space === 'admin') return [{ title: t('nav.manage'), items: adminNav }];
   return [
@@ -75,7 +80,7 @@ function nav(page: string) { go(route.value.space, page); }
           <div class="side-user-name">{{ session.user?.displayName }}</div>
           <div class="side-user-role">{{ session.user?.role === 'admin' ? t('c.admin') : t('c.member') }}</div>
         </div>
-        <button class="side-collapse" :title="t('nav.collapse')" @click.stop="ui.sidebarCollapsed = !ui.sidebarCollapsed">
+        <button class="side-collapse" :title="t('nav.collapse')" @click.stop="toggleSidebar">
           <Icon :name="collapseIcon" :size="16" />
         </button>
       </div>

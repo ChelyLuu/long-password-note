@@ -5,7 +5,7 @@ import {
   createUser, dataKeyFromEscrow, dataKeyFromPassword, setPassword, safeUser,
   verifyPassword, generatePassword, passwordScore,
   totpSecret, totpUri, verifyTotp,
-  NOTE_TYPES, BOOK_ICONS, makeBook, NOTIFICATION_TYPES,
+  NOTE_TYPES, BOOK_ICONS, makeBook, NOTIFICATION_TYPES, bookEntitiesFromPrefs,
   seedData, normalizeData, writeSecretKey, readSecretKeyFile, dataFileExists, dataDecryptsWith, deleteDataFile
 } from './core.js';
 import {
@@ -127,15 +127,42 @@ function registerFolder(user, name) {
   if (user.prefs.folders.some((f) => folderName(f).toLowerCase() === v.toLowerCase())) return;
   user.prefs.folders.push({ value: v, icon: 'folder' });
 }
+function labelName(it) { return typeof it === 'string' ? it : str(it?.value, 40); }
+// 按稳定 id 识别改名：仅当新旧项 id 相同且名称变化时才级联。
+// 没有 id 的项（新增项、或首次升级前的旧数据）不参与级联，
+// 从根本上避免「删除一个再新增一个」被误判成改名、从而批量错改历史。
+function labelRenameMap(oldItems, newItems) {
+  const map = new Map();
+  const oldById = new Map();
+  for (const it of (Array.isArray(oldItems) ? oldItems : [])) {
+    const id = str(it?.id, 64);
+    if (id) oldById.set(id, it);
+  }
+  for (const it of (Array.isArray(newItems) ? newItems : [])) {
+    const id = str(it?.id, 64);
+    if (!id) continue;
+    const old = oldById.get(id);
+    if (!old) continue;
+    const ov = labelName(old), nv = labelName(it);
+    if (ov && nv && ov !== nv) map.set(ov, nv);
+  }
+  return map;
+}
+// 客户端新建的标签可能还没有 id，落库前补齐，保证下次改名能被正确识别
+function assignLabelIds(items) {
+  if (!Array.isArray(items)) return items;
+  let changed = false;
+  const out = items.map((it) => {
+    if (it && typeof it === 'object' && !str(it.id, 64)) { changed = true; return { ...it, id: uid('l_') }; }
+    return it;
+  });
+  return changed ? out : items;
+}
 // 分组改名或删除时，同步迁移该用户名下的密码记录
 function syncFolders(store, user, oldFolders, newFolders) {
-  const oldNames = (oldFolders || []).map(folderName).filter(Boolean);
-  const newNames = (newFolders || []).map(folderName).filter(Boolean);
-  const renames = new Map();
-  if (oldNames.length === newNames.length) {
-    oldNames.forEach((n, i) => { if (n !== newNames[i]) renames.set(n, newNames[i]); });
-  }
-  const removed = oldNames.filter((n) => !newNames.includes(n) && !renames.has(n));
+  const renames = labelRenameMap(oldFolders, newFolders);
+  const newNames = new Set((newFolders || []).map(folderName).filter(Boolean));
+  const removed = (oldFolders || []).map(folderName).filter((n) => n && !newNames.has(n) && !renames.has(n));
   if (!renames.size && !removed.length) return;
   for (const v of store.data.vault) {
     if (v.userId !== user.id) continue;
@@ -143,8 +170,44 @@ function syncFolders(store, user, oldFolders, newFolders) {
     else if (removed.includes(v.folder)) v.folder = '';
   }
 }
-function validReminder(v) {
-  if (!v) return null;
+// 解析并校验记账日期：必须是真实存在的日期（如 2026-02-31 视为非法），
+// 否则非法日期会变成「任何月份都查不到、又影响累计结余」的黑洞账目。
+function parseLedgerDate(v) {
+  const s = String(v ?? '');
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(s);
+  if (!m) return null;
+  const y = +m[1], mo = +m[2], d = +m[3], hh = +(m[4] || 0), mi = +(m[5] || 0), ss = +(m[6] || 0);
+  if (y < 1900 || y > 2100 || mo < 1 || mo > 12 || d < 1 || hh > 23 || mi > 59 || ss > 59) return null;
+  if (d > new Date(y, mo, 0).getDate()) return null;
+  return `${m[1]}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')} `
+    + `${String(hh).padStart(2, '0')}:${String(mi).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+}
+// 校验月份参数，非法值回退到当前月，避免 '2026-1' 这类输入同时匹配 1/10/11/12 月
+function parseLedgerMonth(month) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(month || ''));
+  if (m && +m[2] >= 1 && +m[2] <= 12) return `${m[1]}-${m[2]}`;
+  return null;
+}
+// 个人设置里账户 / 分类改名：级联更新本人「未共享」账簿的实体与历史账目。
+// renames 由调用方用 labelRenameMap 按稳定 id 算出，避免删除+新增被误判为改名。
+function syncLedgerLabels(store, user, renames, kind, type) {
+  if (!renames.size) return;
+  for (const b of store.data.books || []) {
+    if (b.userId !== user.id) continue;
+    // 共享账簿的账户 / 分类在「分享 → 账户与分类」单独维护，不受个人设置影响
+    if ((store.data.shares || []).some((s) => s.resourceType === 'book' && s.resourceId === b.id)) continue;
+    const entities = kind === 'account' ? (b.accounts || []) : (b.categories?.[type] || []);
+    for (const e of entities) if (renames.has(e.name)) e.name = renames.get(e.name);
+    for (const l of store.data.ledger || []) {
+      if (l.bookId !== b.id) continue;
+      if (kind === 'account') {
+        if (renames.has(l.account)) l.account = renames.get(l.account);
+        if (renames.has(l.toAccount)) l.toAccount = renames.get(l.toAccount);
+      } else if (l.type === type && renames.has(l.category)) l.category = renames.get(l.category);
+    }
+  }
+}
+function validReminder(v) {  if (!v) return null;
   const d = new Date(String(v).slice(0, 40));
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
@@ -179,18 +242,18 @@ function localDateTime(d = new Date()) {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 }
 function normalizeLedgerDate(v) {
-  const s = String(v || '');
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(s);
-  if (!m) return localDateTime();
-  return `${m[1]}-${m[2]}-${m[3]} ${m[4] || '00'}:${m[5] || '00'}:${m[6] || '00'}`;
+  // 仅做解析，非法日期返回 null：新增/编辑时拒绝，导入时跳过该行
+  return parseLedgerDate(v);
 }
 function ledgerFields(body) {
   const type = ['income', 'expense', 'transfer', 'adjust'].includes(body.type) ? body.type : 'expense';
   const account = str(body.account, 60) || '默认账户';
   const toAccount = type === 'transfer' ? str(body.toAccount, 60) : '';
-  if (type === 'transfer' && (!toAccount || toAccount === account)) fail(400, '转出账户与转入账户不能相同');
   const rawAmount = Math.round(num(body.amount) * 100) / 100;
   if (type === 'adjust' && !rawAmount) fail(400, '校准金额不能为 0');
+  const hasDate = body.date !== undefined && body.date !== null && body.date !== '';
+  const parsedDate = hasDate ? parseLedgerDate(body.date) : localDateTime();
+  if (hasDate && parsedDate === null) fail(400, '日期无效，请使用 YYYY-MM-DD 格式');
   return {
     type,
     // 校准记录保存带符号的差额（正为增加、负为减少），其余类型恒为正数
@@ -199,7 +262,7 @@ function ledgerFields(body) {
     account,
     toAccount,
     note: str(body.note, 500),
-    date: normalizeLedgerDate(body.date)
+    date: parsedDate
   };
 }
 const LEDGER_CATEGORIES = {
@@ -256,6 +319,12 @@ export function createApi(store) {
     if (level === 'read') fail(403, '该账簿为只读分享，无法修改账目');
     return book;
   };
+  // 账目级写权限：改与删遵循同一规则 —— 只能操作自己创建的，账簿所有者可操作全部。
+  // 收敛到单点调用，避免出现「能改不能删」的权限割裂；前端按钮展示也必须与此对齐。
+  const recordWritable = (ctx, item, book) => {
+    const creatorId = item.createdBy || item.userId;
+    return creatorId === ctx.user.id || book.userId === ctx.user.id;
+  };
   const noteOut = (n, ctx) => {
     const level = accessLevel(ctx.user.id, 'note', n) || 'read';
     const owner = store.user(n.userId);
@@ -268,6 +337,21 @@ export function createApi(store) {
       shared: level !== 'owner', createdAt: n.createdAt, updatedAt: n.updatedAt
     };
   };
+  const accountOwnerName = (ownerId) => {
+    if (!ownerId || ownerId === 'shared') return '';
+    const u = store.user(ownerId);
+    return u?.displayName || u?.username || '';
+  };
+  const bookAccounts = (b) => (Array.isArray(b?.accounts) ? b.accounts : []);
+  const bookCategories = (b) => (b?.categories && typeof b.categories === 'object'
+    ? b.categories : { expense: [], income: [] });
+  const accountOut = (a) => ({ ...a, ownerName: accountOwnerName(a.ownerId) });
+  // 成员离开共享账簿后，其名下账户转为账簿共用，避免出现悬空归属
+  const detachMemberAccounts = (bookId, userId) => {
+    const book = bookById(bookId);
+    if (!book) return;
+    for (const a of bookAccounts(book)) if (a.ownerId === userId) a.ownerId = 'shared';
+  };
   const bookOut = (b, ctx) => {
     const level = accessLevel(ctx.user.id, 'book', b);
     const owner = store.user(b.userId);
@@ -275,6 +359,8 @@ export function createApi(store) {
       id: b.id, userId: b.userId, name: b.name, icon: b.icon, color: b.color,
       isDefault: !!b.isDefault, permission: level, shared: b.userId !== ctx.user.id,
       ownerName: owner?.displayName || owner?.username || '',
+      accounts: bookAccounts(b).map(accountOut),
+      categories: bookCategories(b),
       recordCount: store.data.ledger.filter((l) => bookIdOf(l) === b.id).length,
       shareCount: store.data.shares.filter((s) => s.resourceType === 'book' && s.resourceId === b.id).length,
       deletingAt: b.deletingAt || null,
@@ -627,7 +713,9 @@ export function createApi(store) {
     });
     user.prefs = { ...DEFAULT_PREFS, lang: store.data.settings.defaultLang, theme: store.data.settings.defaultTheme, accent: store.data.settings.defaultAccent };
     store.data.users.push(user);
-    store.data.books.push(makeBook(user.id, '默认账簿', 'book', '#6366f1', true));
+    const regBook = makeBook(user.id, '默认账簿', 'book', '#6366f1', true);
+    Object.assign(regBook, bookEntitiesFromPrefs(user.prefs));
+    store.data.books.push(regBook);
     return { user: safeUser(user) };
   }, { audit: 'user.register' });
 
@@ -782,10 +870,25 @@ export function createApi(store) {
     const allowed = ['theme', 'accent', 'lang', 'density', 'autoLock', 'clipboardClear', 'maskPassword', 'startPage', 'folders', 'accounts', 'categories', 'vaultCards', 'ledgerCards'];
     const patch = pick(ctx.body, allowed);
     if (patch.theme && !['light', 'dark', 'system'].includes(patch.theme)) delete patch.theme;
+    // 客户端新增的标签没有 id，落库前补齐，确保改名时能按 id 识别
+    if (Array.isArray(patch.folders)) patch.folders = assignLabelIds(patch.folders);
+    if (Array.isArray(patch.accounts)) patch.accounts = assignLabelIds(patch.accounts);
+    if (patch.categories) {
+      patch.categories = { ...patch.categories };
+      if (Array.isArray(patch.categories.expense)) patch.categories.expense = assignLabelIds(patch.categories.expense);
+      if (Array.isArray(patch.categories.income)) patch.categories.income = assignLabelIds(patch.categories.income);
+    }
     const oldFolders = Array.isArray(ctx.user.prefs?.folders) ? ctx.user.prefs.folders.slice() : [];
+    const oldAccounts = ctx.user.prefs?.accounts;
+    const oldCategories = ctx.user.prefs?.categories;
     ctx.user.prefs = { ...ctx.user.prefs, ...patch };
     // 分组改名 / 删除时同步更新密码记录，避免下拉里残留旧分组
     if (Array.isArray(patch.folders)) syncFolders(store, ctx.user, oldFolders, patch.folders);
+    // 账户 / 分类改名时同步个人未共享账簿的历史账目，写错名称无需删记录重录。
+    // 用稳定 id 算改名映射：只有「同一项被改名」才级联，删除+新增不会错改历史。
+    if (Array.isArray(patch.accounts)) syncLedgerLabels(store, ctx.user, labelRenameMap(oldAccounts, patch.accounts), 'account');
+    if (Array.isArray(patch.categories?.expense)) syncLedgerLabels(store, ctx.user, labelRenameMap(oldCategories?.expense, patch.categories.expense), 'category', 'expense');
+    if (Array.isArray(patch.categories?.income)) syncLedgerLabels(store, ctx.user, labelRenameMap(oldCategories?.income, patch.categories.income), 'category', 'income');
     ctx.skipAudit = true;
     store.save();
     return { prefs: ctx.user.prefs };
@@ -849,6 +952,8 @@ export function createApi(store) {
     if (!name) fail(400, '账簿名称不能为空');
     if (store.data.books.some((b) => b.userId === ctx.user.id && b.name === name)) fail(409, '同名账簿已存在');
     const book = makeBook(ctx.user.id, name, ctx.body.icon, ctx.body.color);
+    // 用创建者的个人账户 / 分类偏好初始化账簿实体
+    Object.assign(book, bookEntitiesFromPrefs(ctx.user.prefs));
     store.data.books.push(book);
     return bookOut(book, ctx);
   }, { audit: 'book.create' });
@@ -914,6 +1019,201 @@ export function createApi(store) {
     return { book: bookOut(book, ctx), exportedAt: now(), records };
   }, { audit: 'book.backup' });
 
+  // 账簿级账户 / 分类实体
+  const findAccount = (book, idOrName, creatorId = '') => {
+    const val = str(idOrName, 60);
+    if (!val) return null;
+    const list = bookAccounts(book);
+    const byId = list.find((a) => a.id === val);
+    if (byId) return byId;
+    const same = list.filter((a) => a.name === val);
+    if (!same.length) return null;
+    return same.find((a) => a.ownerId === creatorId) || same.find((a) => a.ownerId === 'shared') || same[0];
+  };
+  const ensureAccount = (book, name, icon = 'wallet') => {
+    const n = str(name, 60).trim() || '默认账户';
+    let a = bookAccounts(book).find((x) => x.name === n && x.ownerId === 'shared')
+      || bookAccounts(book).find((x) => x.name === n);
+    if (!a) {
+      if (!Array.isArray(book.accounts)) book.accounts = [];
+      a = { id: uid('a_'), name: n, icon: str(icon, 30) || 'wallet', ownerId: 'shared' };
+      book.accounts.push(a);
+    }
+    return a;
+  };
+  // 账目写入时解析账户 / 分类：优先 id，其次名称，名称不存在则自动创建共用账户
+  const applyLedgerRefs = (book, body, patch, creatorId) => {
+    const rawAccount = str(body.accountId, 60) || str(patch.account, 60);
+    if (!rawAccount) fail(400, '请选择账户');
+    const acc = findAccount(book, body.accountId)
+      || findAccount(book, patch.account, creatorId)
+      || ensureAccount(book, patch.account);
+    patch.accountId = acc.id;
+    patch.account = acc.name;
+    if (patch.type === 'transfer') {
+      const rawTo = str(body.toAccountId, 60) || str(patch.toAccount, 60);
+      if (!rawTo) fail(400, '请选择转入账户');
+      const to = findAccount(book, body.toAccountId)
+        || findAccount(book, patch.toAccount, creatorId)
+        || ensureAccount(book, patch.toAccount);
+      patch.toAccountId = to.id;
+      patch.toAccount = to.name;
+      if (to.id === acc.id) fail(400, '转出账户与转入账户不能相同');
+    } else {
+      patch.toAccountId = '';
+      patch.toAccount = '';
+    }
+    if (patch.type === 'income' || patch.type === 'expense') {
+      const list = book.categories[patch.type] || (book.categories[patch.type] = []);
+      const name = str(patch.category, 40).trim() || '其他';
+      let cat = list.find((c) => c.id === str(body.categoryId, 60)) || list.find((c) => c.name === name);
+      if (!cat) {
+        cat = { id: uid('c_'), name, icon: 'receipt' };
+        list.push(cat);
+      }
+      patch.categoryId = cat.id;
+      patch.category = cat.name;
+    } else {
+      patch.categoryId = '';
+    }
+    return patch;
+  };
+  const mustBookOwner = (ctx, book) => {
+    if (book.userId !== ctx.user.id) fail(403, '仅账簿所有者可以执行该操作');
+  };
+
+  add('POST', '/books/:id/accounts', (ctx) => {
+    const book = writableBook(ctx, ctx.params.id);
+    const name = str(ctx.body.name, 60).trim();
+    if (!name) fail(400, '账户名称不能为空');
+    const ownerId = str(ctx.body.ownerId, 40) || 'shared';
+    if (ownerId !== 'shared' && ownerId !== ctx.user.id) fail(400, '账户归属无效');
+    if (bookAccounts(book).some((a) => a.ownerId === ownerId && a.name === name)) fail(409, '同名账户已存在');
+    if (!Array.isArray(book.accounts)) book.accounts = [];
+    const acc = { id: uid('a_'), name, icon: str(ctx.body.icon, 30) || 'wallet', ownerId };
+    book.accounts.push(acc);
+    notifyResource(ctx, 'record.updated', 'book', book.id, { targetName: book.name });
+    return accountOut(acc);
+  }, { audit: 'ledger.account.create' });
+
+  add('PUT', '/books/:id/accounts/:accountId', (ctx) => {
+    const book = writableBook(ctx, ctx.params.id);
+    const acc = bookAccounts(book).find((a) => a.id === ctx.params.accountId);
+    if (!acc) fail(404, '账户不存在');
+    if (book.userId !== ctx.user.id && acc.ownerId !== ctx.user.id) fail(403, '无权修改该账户');
+    const name = str(ctx.body.name, 60).trim();
+    if (!name) fail(400, '账户名称不能为空');
+    if (bookAccounts(book).some((a) => a.id !== acc.id && a.ownerId === acc.ownerId && a.name === name)) fail(409, '同名账户已存在');
+    const icon = str(ctx.body.icon, 30);
+    if (icon) acc.icon = icon;
+    if (acc.name !== name) {
+      const oldName = acc.name;
+      acc.name = name;
+      // 级联更新该账簿账目的名称快照
+      for (const l of store.data.ledger) {
+        if (bookIdOf(l) !== book.id) continue;
+        if (l.accountId === acc.id) l.account = name;
+        if (l.toAccountId === acc.id) l.toAccount = name;
+      }
+      ctx.auditExtra = { from: oldName, to: name };
+    }
+    notifyResource(ctx, 'record.updated', 'book', book.id, { targetName: book.name });
+    return accountOut(acc);
+  }, { audit: 'ledger.account.update' });
+
+  add('DELETE', '/books/:id/accounts/:accountId', (ctx) => {
+    const book = writableBook(ctx, ctx.params.id);
+    const acc = bookAccounts(book).find((a) => a.id === ctx.params.accountId);
+    if (!acc) fail(404, '账户不存在');
+    if (book.userId !== ctx.user.id && acc.ownerId !== ctx.user.id) fail(403, '无权删除该账户');
+    // 被账目引用时不直接拦截：允许「合并到其他账户」后删除，解决写错/重复账户永远残留的问题
+    const refs = store.data.ledger.filter((l) => bookIdOf(l) === book.id
+      && (l.accountId === acc.id || l.toAccountId === acc.id));
+    const mergeToId = str(ctx.body?.mergeToId, 64);
+    if (refs.length) {
+      if (!mergeToId) fail(409, `该账户已被 ${refs.length} 条账目使用，删除前请合并到其他账户`);
+      const target = bookAccounts(book).find((a) => a.id === mergeToId);
+      if (!target || target.id === acc.id) fail(400, '合并目标账户无效');
+      // 只能合并到自己可管理的账户，避免把记录转给无权操作的账户
+      if (book.userId !== ctx.user.id && target.ownerId !== ctx.user.id) fail(403, '无权合并到该账户');
+      for (const l of refs) {
+        if (l.accountId === acc.id) { l.accountId = target.id; l.account = target.name; }
+        if (l.toAccountId === acc.id) { l.toAccountId = target.id; l.toAccount = target.name; }
+      }
+      ctx.auditExtra = { mergeFrom: acc.name, mergeTo: target.name, count: refs.length };
+    }
+    book.accounts = bookAccounts(book).filter((a) => a.id !== acc.id);
+    notifyResource(ctx, 'record.updated', 'book', book.id, { targetName: book.name });
+    return { ok: true, merged: refs.length };
+  }, { audit: 'ledger.account.delete' });
+
+  add('POST', '/books/:id/categories', (ctx) => {
+    const book = writableBook(ctx, ctx.params.id);
+    const type = ctx.body.type === 'income' ? 'income' : ctx.body.type === 'expense' ? 'expense' : '';
+    if (!type) fail(400, '分类类型无效');
+    const name = str(ctx.body.name, 40).trim();
+    if (!name) fail(400, '分类名称不能为空');
+    if (!book.categories || typeof book.categories !== 'object') book.categories = { expense: [], income: [] };
+    if (!Array.isArray(book.categories[type])) book.categories[type] = [];
+    if (book.categories[type].some((c) => c.name === name)) fail(409, '同名分类已存在');
+    const cat = { id: uid('c_'), name, icon: str(ctx.body.icon, 30) || (type === 'income' ? 'briefcase' : 'receipt') };
+    book.categories[type].push(cat);
+    notifyResource(ctx, 'record.updated', 'book', book.id, { targetName: book.name });
+    return cat;
+  }, { audit: 'ledger.category.create' });
+
+  add('PUT', '/books/:id/categories/:categoryId', (ctx) => {
+    const book = writableBook(ctx, ctx.params.id);
+    mustBookOwner(ctx, book);
+    let type = '';
+    let cat = null;
+    for (const t of ['expense', 'income']) {
+      cat = (book.categories?.[t] || []).find((c) => c.id === ctx.params.categoryId);
+      if (cat) { type = t; break; }
+    }
+    if (!cat) fail(404, '分类不存在');
+    const name = str(ctx.body.name, 40).trim();
+    if (!name) fail(400, '分类名称不能为空');
+    if (book.categories[type].some((c) => c.id !== cat.id && c.name === name)) fail(409, '同名分类已存在');
+    const icon = str(ctx.body.icon, 30);
+    if (icon) cat.icon = icon;
+    if (cat.name !== name) {
+      const oldName = cat.name;
+      cat.name = name;
+      for (const l of store.data.ledger) {
+        if (bookIdOf(l) === book.id && l.categoryId === cat.id) l.category = name;
+      }
+      ctx.auditExtra = { from: oldName, to: name };
+    }
+    notifyResource(ctx, 'record.updated', 'book', book.id, { targetName: book.name });
+    return cat;
+  }, { audit: 'ledger.category.update' });
+
+  add('DELETE', '/books/:id/categories/:categoryId', (ctx) => {
+    const book = writableBook(ctx, ctx.params.id);
+    mustBookOwner(ctx, book);
+    let type = '';
+    let cat = null;
+    for (const t of ['expense', 'income']) {
+      cat = (book.categories?.[t] || []).find((c) => c.id === ctx.params.categoryId);
+      if (cat) { type = t; break; }
+    }
+    if (!cat) fail(404, '分类不存在');
+    // 被账目引用时允许「合并到其他分类」后删除，而非永久拦截
+    const refs = store.data.ledger.filter((l) => bookIdOf(l) === book.id && l.categoryId === cat.id);
+    const mergeToId = str(ctx.body?.mergeToId, 64);
+    if (refs.length) {
+      if (!mergeToId) fail(409, `该分类已被 ${refs.length} 条账目使用，删除前请合并到其他分类`);
+      const target = (book.categories?.[type] || []).find((c) => c.id === mergeToId);
+      if (!target || target.id === cat.id) fail(400, '合并目标分类无效');
+      for (const l of refs) { l.categoryId = target.id; l.category = target.name; }
+      ctx.auditExtra = { mergeFrom: cat.name, mergeTo: target.name, count: refs.length };
+    }
+    book.categories[type] = book.categories[type].filter((c) => c.id !== cat.id);
+    notifyResource(ctx, 'record.updated', 'book', book.id, { targetName: book.name });
+    return { ok: true, merged: refs.length };
+  }, { audit: 'ledger.category.delete' });
+
   // ---------------- 记账 ----------------
   const ledgerScope = (ctx) => {
     const ids = new Set(visibleBooks(ctx).map((b) => b.id));
@@ -922,7 +1222,8 @@ export function createApi(store) {
   };
   add('GET', '/ledger', (ctx) => {
     const q = str(ctx.query.q).toLowerCase();
-    const month = str(ctx.query.month);
+    // 月份参数必须是合法的 YYYY-MM；非法值（如 '2026-1' 会同时匹配 1/10/11/12 月）忽略，退化为不过滤
+    const month = parseLedgerMonth(ctx.query.month);
     const type = str(ctx.query.type);
     const scope = ledgerScope(ctx);
     return store.data.ledger
@@ -945,25 +1246,31 @@ export function createApi(store) {
   });
   add('GET', '/ledger/summary', (ctx) => {
     const todayKey = localDateTime().slice(0, 10);
-    const month = str(ctx.query.month) || todayKey.slice(0, 7);
+    // 月份参数必须合法（YYYY-MM），否则回退到当前月，避免非法月份把结余算错
+    const month = parseLedgerMonth(ctx.query.month) || todayKey.slice(0, 7);
     const account = str(ctx.query.account);
     const scope = ledgerScope(ctx);
     const all = store.data.ledger.filter(scope);
+    // 账户参数兼容实体 id 与旧版名称
+    const hitAccount = (id, name) => !!account && (id === account || name === account);
     const accountAll = account
-      ? all.filter((l) => l.account === account || l.toAccount === account)
+      ? all.filter((l) => hitAccount(l.accountId, l.account) || hitAccount(l.toAccountId, l.toAccount))
       : all;
     const list = accountAll.filter((l) => l.date.startsWith(month));
     const incomeBase = list.filter((l) => l.type === 'income').reduce((s, l) => s + l.amount, 0);
     const expenseBase = list.filter((l) => l.type === 'expense').reduce((s, l) => s + l.amount, 0);
     const transferIn = account
-      ? list.filter((l) => l.type === 'transfer' && l.toAccount === account).reduce((s, l) => s + l.amount, 0)
+      ? list.filter((l) => l.type === 'transfer' && hitAccount(l.toAccountId, l.toAccount)).reduce((s, l) => s + l.amount, 0)
       : 0;
     const transferOut = account
-      ? list.filter((l) => l.type === 'transfer' && l.account === account).reduce((s, l) => s + l.amount, 0)
+      ? list.filter((l) => l.type === 'transfer' && hitAccount(l.accountId, l.account)).reduce((s, l) => s + l.amount, 0)
       : 0;
     // 按账户筛选时，转账计入该账户的收入/支出；整体统计时转账不影响收入/支出
     const income = incomeBase + transferIn;
     const expense = expenseBase + transferOut;
+    // 当月校准净额：收支统计不含校准，但累计结余（balance）含校准，
+    // 故 期末 = 期初 + (收入−支出) + 本月校准；单独返回以便界面披露差额
+    const adjustSum = list.filter((l) => l.type === 'adjust').reduce((s, l) => s + (Number(l.amount) || 0), 0);
     // 累计结余：把所选月份之前的记录一并计入，避免跨月后从零重算；
     // 整体统计时转账属于账簿内部流动不计入，按账户统计时计入该账户
     let opening = 0;
@@ -976,40 +1283,62 @@ export function createApi(store) {
       else if (l.type === 'expense') delta = -l.amount;
       else if (l.type === 'adjust') delta = Number(l.amount) || 0;
       else if (l.type === 'transfer' && account) {
-        if (l.toAccount === account) delta = l.amount;
-        else if (l.account === account) delta = -l.amount;
+        if (hitAccount(l.toAccountId, l.toAccount)) delta = l.amount;
+        else if (hitAccount(l.accountId, l.account)) delta = -l.amount;
       }
       cumulative += delta;
       if (key < month) opening += delta;
     }
     // 各账户累计余额（截至所选月份）：供首页账户分布图使用，转账在账户间对冲
+    // 按「归属 + 名称」聚合，避免同名账户在不同账簿被拆成多行；成员账户单独成行
+    const accById = new Map();
+    const accByName = new Map();
+    for (const b of store.data.books) {
+      for (const a of bookAccounts(b)) {
+        if (!accById.has(a.id)) accById.set(a.id, a);
+        if (!accByName.has(a.name)) accByName.set(a.name, a);
+      }
+    }
     const accountTotals = new Map();
+    const accountMeta = new Map();
+    const accountKeyOf = (id, name) => {
+      const a = accById.get(id) || accByName.get(name);
+      const key = a ? `${a.ownerId}::${a.name}` : `shared::${name || ''}`;
+      if (!accountMeta.has(key)) {
+        accountMeta.set(key, {
+          name: a?.name || name || '', ownerId: a?.ownerId || 'shared',
+          ownerName: a ? accountOwnerName(a.ownerId) : '', icon: a?.icon || 'wallet'
+        });
+      }
+      return key;
+    };
+    const addTotal = (id, name, delta) => {
+      const key = accountKeyOf(id, name);
+      accountTotals.set(key, (accountTotals.get(key) || 0) + delta);
+    };
     for (const l of all) {
       const key = String(l.date || '').slice(0, 7);
       if (!key || key > month) continue;
       const amt = Number(l.amount) || 0;
       if (l.type === 'transfer') {
-        const from = l.account || '';
-        const to = l.toAccount || '';
-        accountTotals.set(from, (accountTotals.get(from) || 0) - amt);
-        accountTotals.set(to, (accountTotals.get(to) || 0) + amt);
+        addTotal(l.accountId, l.account, -amt);
+        addTotal(l.toAccountId, l.toAccount, amt);
         continue;
       }
-      const name = l.account || '';
       if (l.type === 'adjust') {
-        accountTotals.set(name, (accountTotals.get(name) || 0) + amt);
+        addTotal(l.accountId, l.account, amt);
         continue;
       }
-      accountTotals.set(name, (accountTotals.get(name) || 0) + (l.type === 'income' ? amt : -amt));
+      addTotal(l.accountId, l.account, l.type === 'income' ? amt : -amt);
     }
     const accountBalances = [...accountTotals.entries()]
-      .map(([name, amount]) => ({ name, amount: round(amount) }))
+      .map(([key, amount]) => ({ key, ...accountMeta.get(key), amount: round(amount) }))
       .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
     const byCategory = {};
     for (const l of list.filter((x) => x.type === 'expense')) byCategory[l.category] = (byCategory[l.category] || 0) + l.amount;
     const dayExpense = new Map();
     for (const l of accountAll) {
-      const isExpense = l.type === 'expense' || (account && l.type === 'transfer' && l.account === account);
+      const isExpense = l.type === 'expense' || (account && l.type === 'transfer' && hitAccount(l.accountId, l.account));
       if (!isExpense) continue;
       const key = String(l.date || '').slice(0, 10);
       if (!key) continue;
@@ -1023,11 +1352,11 @@ export function createApi(store) {
     }
     const [trendYear, trendMonth] = month.split('-').map(Number);
     const daysInMonth = new Date(trendYear, trendMonth, 0).getDate();
-    // 只统计到今天为止：当月截断到今日，未来月份只显示已有记录的日期，历史月份显示整月
+    // 覆盖范围与「本月总额」口径一致：当月与历史月份画满整月（未来日无记录即为 0），
+    // 避免「总额含未来记录、趋势图只画到今天」的感官不一致；未来月份只画到已有记录的日期
     const currentMonth = todayKey.slice(0, 7);
     let lastDay = daysInMonth;
-    if (month === currentMonth) lastDay = Number(todayKey.slice(8, 10));
-    else if (month > currentMonth) {
+    if (month > currentMonth) {
       const days = accountAll
         .filter((l) => String(l.date || '').startsWith(month))
         .map((l) => Number(String(l.date).slice(8, 10)))
@@ -1043,6 +1372,7 @@ export function createApi(store) {
       month, income: round(income), expense: round(expense),
       opening: round(opening),
       net: round(income - expense),
+      adjustSum: round(adjustSum),
       balance: round(cumulative),
       accountBalances,
       transferIn: round(transferIn), transferOut: round(transferOut),
@@ -1053,7 +1383,8 @@ export function createApi(store) {
   });
   add('POST', '/ledger', (ctx) => {
     const book = writableBook(ctx, ctx.body.bookId, true);
-    const item = { id: uid('l_'), userId: book.userId, createdBy: ctx.user.id, bookId: book.id, ...ledgerFields(ctx.body), createdAt: now(), updatedAt: now() };
+    const patch = applyLedgerRefs(book, ctx.body, ledgerFields(ctx.body), ctx.user.id);
+    const item = { id: uid('l_'), userId: book.userId, createdBy: ctx.user.id, bookId: book.id, ...patch, createdAt: now(), updatedAt: now() };
     store.data.ledger.push(item);
     notifyResource(ctx, 'record.created', 'book', book.id, { count: 1 });
     return item;
@@ -1062,12 +1393,17 @@ export function createApi(store) {
     const item = store.data.ledger.find((l) => l.id === ctx.params.id);
     if (!item) fail(404, '记录不存在');
     const source = writableBook(ctx, bookIdOf(item));
+    // 与删除一致：只能改自己创建的，账簿所有者可改全部；协作者不能改他人记录
+    if (!recordWritable(ctx, item, source)) fail(403, '只能修改自己创建的账目；他人创建的账目需由账簿所有者修改');
     const target = ctx.body.bookId && ctx.body.bookId !== bookIdOf(item)
       ? writableBook(ctx, ctx.body.bookId) : null;
     if (target && target.userId !== source.userId) fail(403, '不能把账目移动到其他用户拥有的账簿');
-    const patch = ledgerFields(ctx.body);
+    // 跨账簿移动时按目标账簿解析账户 / 分类，避免残留其他账簿的 id
+    const book = target || source;
+    const patch = applyLedgerRefs(book, ctx.body, ledgerFields(ctx.body), ctx.user.id);
     // 只有内容真的变了才记「修改人 / 修改时间」；原样保存不应把记录标成已修改
-    const changed = ['type', 'amount', 'category', 'account', 'toAccount', 'note', 'date'].some((k) => item[k] !== patch[k]) || !!target;
+    const changed = ['type', 'amount', 'category', 'categoryId', 'account', 'accountId', 'toAccount', 'toAccountId', 'note', 'date']
+      .some((k) => item[k] !== patch[k]) || !!target;
     Object.assign(item, patch);
     if (target) { item.bookId = target.id; item.userId = target.userId; }
     if (changed) {
@@ -1085,7 +1421,7 @@ export function createApi(store) {
     const item = store.data.ledger[i];
     const book = writableBook(ctx, bookIdOf(item));
     const creatorId = item.createdBy || item.userId;
-    if (creatorId !== ctx.user.id && book.userId !== ctx.user.id) {
+    if (!recordWritable(ctx, item, book)) {
       fail(403, '只能删除自己创建的账目；他人创建的账目需由账簿所有者删除');
     }
     notifyResource(ctx, 'record.deleted', 'book', book.id);
@@ -1096,14 +1432,18 @@ export function createApi(store) {
   add('POST', '/ledger/import', (ctx) => {
     const book = writableBook(ctx, ctx.body.bookId, true);
     const items = Array.isArray(ctx.body.items) ? ctx.body.items.slice(0, 5000) : [];
-    let count = 0;
+    let count = 0, skipped = 0;
     for (const raw of items) {
-      if (!raw || !num(raw.amount)) continue;
-      store.data.ledger.push({ id: uid('l_'), userId: book.userId, createdBy: ctx.user.id, bookId: book.id, ...ledgerFields(raw), createdAt: now(), updatedAt: now() });
+      if (!raw || !num(raw.amount)) { skipped++; continue; }
+      // 单行字段非法（如日期 2026-02-31）时跳过该行并计数，而不是回退成今天、把脏数据混进去
+      let fields;
+      try { fields = ledgerFields(raw); } catch (e) { skipped++; continue; }
+      const patch = applyLedgerRefs(book, raw, fields, ctx.user.id);
+      store.data.ledger.push({ id: uid('l_'), userId: book.userId, createdBy: ctx.user.id, bookId: book.id, ...patch, createdAt: now(), updatedAt: now() });
       count++;
     }
     if (count) notifyResource(ctx, 'record.created', 'book', book.id, { count });
-    return { imported: count };
+    return { imported: count, skipped };
   }, { audit: 'ledger.import' });
 
   // ---------------- 通知 ----------------
@@ -1280,6 +1620,7 @@ export function createApi(store) {
   add('DELETE', '/shares/:id', (ctx) => {
     const share = ownedShare(ctx);
     notifyShare(ctx, share, 'share.revoked');
+    if (share.resourceType === 'book') detachMemberAccounts(share.resourceId, share.sharedWith);
     store.data.shares.splice(store.data.shares.indexOf(share), 1);
     return { ok: true };
   }, { audit: 'share.delete' });
@@ -1287,7 +1628,9 @@ export function createApi(store) {
   add('POST', '/shares/:id/leave', (ctx) => {
     const i = store.data.shares.findIndex((s) => s.id === ctx.params.id && s.sharedWith === ctx.user.id);
     if (i < 0) fail(404, '分享不存在');
-    notifyShare(ctx, store.data.shares[i], 'share.left');
+    const share = store.data.shares[i];
+    notifyShare(ctx, share, 'share.left');
+    if (share.resourceType === 'book') detachMemberAccounts(share.resourceId, ctx.user.id);
     store.data.shares.splice(i, 1);
     return { ok: true };
   }, { audit: 'share.leave' });
@@ -1385,7 +1728,11 @@ export function createApi(store) {
       app: 'LongPasswordNote', type: 'user-data', version: 2, exportedAt: now(),
       user: { username: ctx.user.username, displayName: ctx.user.displayName, prefs: ctx.user.prefs },
       books: store.data.books.filter((b) => b.userId === ctx.user.id)
-        .map((b) => ({ id: b.id, name: b.name, icon: b.icon, color: b.color, isDefault: b.isDefault })),
+        .map((b) => ({
+          id: b.id, name: b.name, icon: b.icon, color: b.color, isDefault: b.isDefault,
+          accounts: bookAccounts(b).map((a) => ({ id: a.id, name: a.name, icon: a.icon })),
+          categories: bookCategories(b)
+        })),
       vault: store.data.vault.filter((v) => v.userId === ctx.user.id).map((v) => vaultOut(v, ctx.session.dataKey)),
       ledger: store.data.ledger.filter((l) => l.userId === ctx.user.id),
       notes: store.data.notes.filter((n) => n.userId === ctx.user.id).map((n) => noteOut(n, ctx)),
@@ -1407,6 +1754,19 @@ export function createApi(store) {
     if (Array.isArray(data.books)) for (const raw of data.books.slice(0, 200)) {
       if (!raw?.name) continue;
       const book = makeBook(ctx.user.id, str(raw.name, 60), raw.icon, raw.color);
+      // 导入时保留账户/分类实体 id，便于账目按旧 id 直接对应；归属统一转为共用
+      if (Array.isArray(raw.accounts)) {
+        book.accounts = raw.accounts
+          .filter((a) => a?.name)
+          .map((a) => ({ id: str(a.id, 60) || uid('a_'), name: str(a.name, 60).trim(), icon: str(a.icon, 30) || 'wallet', ownerId: 'shared' }));
+      }
+      if (raw.categories && typeof raw.categories === 'object') {
+        for (const type of ['expense', 'income']) {
+          const src = Array.isArray(raw.categories[type]) ? raw.categories[type] : [];
+          book.categories[type] = src.filter((c) => c?.name)
+            .map((c) => ({ id: str(c.id, 60) || uid('c_'), name: str(c.name, 40).trim(), icon: str(c.icon, 30) || (type === 'income' ? 'briefcase' : 'receipt') }));
+        }
+      }
       store.data.books.push(book);
       if (raw.id) bookMap.set(raw.id, book.id);
       counts.books++;
@@ -1421,7 +1781,9 @@ export function createApi(store) {
       const own = bookById(raw.bookId);
       const bookId = bookMap.get(raw.bookId) || (own?.userId === ctx.user.id ? own.id : defaultBookOf(ctx.user.id)?.id);
       if (!bookId) continue;
-      store.data.ledger.push({ id: uid('l_'), userId: ctx.user.id, bookId, ...ledgerFields(raw), createdAt: now(), updatedAt: now() });
+      const target = bookById(bookId);
+      const patch = applyLedgerRefs(target, raw, ledgerFields(raw), ctx.user.id);
+      store.data.ledger.push({ id: uid('l_'), userId: ctx.user.id, bookId, ...patch, createdAt: now(), updatedAt: now() });
       counts.ledger++;
     }
     if (Array.isArray(data.notes)) for (const raw of data.notes.slice(0, 2000)) {
@@ -1489,7 +1851,9 @@ export function createApi(store) {
     const user = createUser({ username, password, displayName: str(ctx.body.displayName, 60) || username, email: str(ctx.body.email, 120), role: ctx.body.role === 'admin' ? 'admin' : 'user', escrowEnabled: store.data.settings.escrowEnabled !== false });
     user.prefs = { ...DEFAULT_PREFS, lang: store.data.settings.defaultLang, theme: store.data.settings.defaultTheme, accent: store.data.settings.defaultAccent };
     store.data.users.push(user);
-    store.data.books.push(makeBook(user.id, '默认账簿', 'book', '#6366f1', true));
+    const newBook = makeBook(user.id, '默认账簿', 'book', '#6366f1', true);
+    Object.assign(newBook, bookEntitiesFromPrefs(user.prefs));
+    store.data.books.push(newBook);
     return safeUser(user);
   }, { admin: true, audit: 'user.create' });
   add('PUT', '/admin/users/:id', (ctx) => {
@@ -1534,6 +1898,11 @@ export function createApi(store) {
     // 账目归账簿所有者：删除用户时只清掉其名下账簿的账目，他在别人账簿里记的账保留
     for (const l of store.data.ledger) if (l.createdBy === id) l.createdBy = l.userId;
     store.data.ledger = store.data.ledger.filter((l) => !bookIds.has(bookIdOf(l)) && l.userId !== id);
+    // 他人在共享账簿中的账户转为其账簿共用，避免归属指向已删除用户
+    for (const b of store.data.books) {
+      if (b.userId === id) continue;
+      for (const a of bookAccounts(b)) if (a.ownerId === id) a.ownerId = 'shared';
+    }
     store.data.books = store.data.books.filter((b) => b.userId !== id);
     store.data.shares = store.data.shares.filter((s) => s.ownerId !== id && s.sharedWith !== id
       && !(s.resourceType === 'book' && bookIds.has(s.resourceId))
@@ -1720,7 +2089,11 @@ export function createApi(store) {
     for (const key of ['vault', 'ledger', 'notes', 'shares', 'friends', 'notifications']) store.data[key] = [];
     store.data.audits = [];
     for (const u of store.data.users) {
-      if (!store.data.books.some((b) => b.userId === u.id)) store.data.books.push(makeBook(u.id, '默认账簿', 'book', '#6366f1', true));
+      if (!store.data.books.some((b) => b.userId === u.id)) {
+        const b = makeBook(u.id, '默认账簿', 'book', '#6366f1', true);
+        Object.assign(b, bookEntitiesFromPrefs(u.prefs));
+        store.data.books.push(b);
+      }
     }
     return { ok: true };
   }, { admin: true, audit: 'system.reset_demo' });
@@ -1752,7 +2125,7 @@ export function createApi(store) {
     if (!matched) { send(res, req, 404, { error: '接口不存在', code: 'not_found', path: pathname }); return true; }
 
     let body = {};
-    if (['POST', 'PUT', 'PATCH'].includes(req.method)) {
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
       try { body = await readBody(req); }
       catch (e) { send(res, req, 400, { error: e.message, code: 'bad_json' }); return true; }
     }

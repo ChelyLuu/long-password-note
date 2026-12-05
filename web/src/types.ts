@@ -1,6 +1,9 @@
 export interface LabelItem {
   value: string;
   icon: string;
+  // 服务端分配的稳定 id：改名级联靠它识别「同一项被改名」，
+  // 避免「删一个再新增一个」被误判为改名而批量错改历史
+  id?: string;
 }
 
 export interface Prefs {
@@ -69,16 +72,24 @@ export type SharePermission = 'owner' | 'edit' | 'read';
 export type ResourceType = 'book' | 'note';
 export type NoteType = 'sticky' | 'memo' | 'script' | 'novel' | 'code' | 'meeting' | 'diary' | 'rich';
 
+export interface BookAccount {
+  id: string; name: string; icon: string;
+  ownerId: string; ownerName?: string;
+}
+export interface BookCategory { id: string; name: string; icon: string }
+export interface BookCategories { expense: BookCategory[]; income: BookCategory[] }
 export interface BookItem {
   id: string; userId: string; name: string; icon: string; color: string;
   isDefault: boolean; permission: SharePermission; shared: boolean;
   ownerName: string; recordCount: number; shareCount: number;
+  accounts?: BookAccount[]; categories?: BookCategories;
   deletingAt?: string | null;
   createdAt: string; updatedAt: string;
 }
 export interface LedgerItem {
   id: string; type: 'income' | 'expense' | 'transfer' | 'adjust'; amount: number; category: string;
   account: string; toAccount?: string; note: string; date: string; createdAt: string; updatedAt: string;
+  accountId?: string; toAccountId?: string; categoryId?: string;
   bookId: string;
   userId?: string; createdBy?: string; creatorId?: string;
   creatorName?: string; creatorUsername?: string;

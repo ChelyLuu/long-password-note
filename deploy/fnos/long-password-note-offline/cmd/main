@@ -9,7 +9,7 @@ set -u
 
 APP_NAME="long-password-note"
 CONTAINER_NAME="long-password-note"
-IMAGE="long-password-note:1.2.24"
+IMAGE="long-password-note:1.3.0"
 LOG="${TRIM_TEMP_LOGFILE:-/dev/null}"
 
 APPDEST="${TRIM_APPDEST:-$(cd "$(dirname "$0")" && pwd)}"

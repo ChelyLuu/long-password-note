@@ -228,7 +228,8 @@ function autoEnrollBio(user: string, pass: string) {
 }
 
 function syncRegistrationState() {
-  if (mode.value === 'register' && !canRegister.value) { mode.value = 'login'; error.value = t('auth.registerOff'); }
+  // 连接失败时无法确认注册开关，保持当前状态，避免误报「管理员已关闭自助注册」
+  if (mode.value === 'register' && session.metaOk && !canRegister.value) { mode.value = 'login'; error.value = t('auth.registerOff'); }
 }
 function onVisibility() { if (document.visibilityState === 'visible' && !session.user) refreshMeta(); }
 onMounted(() => {
@@ -265,7 +266,7 @@ const features = [
   { icon: 'key', key: 'nav.vault' }, { icon: 'wallet', key: 'nav.ledger' },
   { icon: 'note', key: 'nav.notes' }, { icon: 'shieldCheck', key: 'set.security' }
 ];
-const canRegister = computed(() => !!session.meta?.allowRegistration);
+const canRegister = computed(() => session.metaOk && !!session.meta?.allowRegistration);
 </script>
 
 <template>
@@ -405,7 +406,7 @@ const canRegister = computed(() => !!session.meta?.allowRegistration);
 
         <div class="login-foot">
           <button v-if="canRegister && mode === 'register'" type="button" class="btn ghost sm" @click="mode = 'login'; error = ''">{{ t('auth.back') }}</button>
-          <div v-else-if="session.meta && !canRegister" class="dim" style="margin-bottom:8px">{{ t('auth.registerOff') }}</div>
+          <div v-else-if="session.metaOk && !canRegister" class="dim" style="margin-bottom:8px">{{ t('auth.registerOff') }}</div>
           <div>{{ t('auth.footer') }} · {{ t('app.version') }} {{ session.meta?.version }}</div>
         </div>
       </div>

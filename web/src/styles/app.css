@@ -196,7 +196,7 @@
 .tag-chip-name { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag-chip-actions { display: inline-flex; align-items: center; gap: 2px; opacity: 0; pointer-events: none; transition: opacity .14s; }
 .tag-chip:hover .tag-chip-actions { opacity: 1; pointer-events: auto; }
-@media (hover: none) { .tag-chip-actions { opacity: 1; pointer-events: auto; } }
+@media (hover: none), (pointer: coarse), (max-width: 760px) { .tag-chip-actions { opacity: 1; pointer-events: auto; } }
 .tag-btn { display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); cursor: pointer; transition: .14s; }
 .tag-btn:hover { background: var(--surface-3); color: var(--accent); }
 .tag-btn.danger:hover { background: rgb(var(--red-rgb) / .12); color: var(--red); }

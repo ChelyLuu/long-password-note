@@ -1,6 +1,6 @@
 services:
   lpn:
-    image: long-password-note:1.2.24
+    image: long-password-note:1.3.0
     container_name: long-password-note
     restart: unless-stopped
     pull_policy: never

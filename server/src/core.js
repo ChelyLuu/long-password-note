@@ -276,7 +276,34 @@ export function makeBook(userId, name = '默认账簿', icon = 'book', color = '
     icon: BOOK_ICONS.includes(icon) ? icon : 'book',
     color: /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#6366f1',
     isDefault: !!isDefault,
+    // 账簿级账户 / 分类实体（v5）：账目通过 id 引用，名称仅作快照
+    accounts: [],
+    categories: { expense: [], income: [] },
     createdAt: now(), updatedAt: now()
+  };
+}
+
+// 新账簿的初始账户 / 分类：取创建者的个人偏好作为模板，账户默认归为「共用」
+export function bookEntitiesFromPrefs(prefs) {
+  const srcAccounts = Array.isArray(prefs?.accounts) && prefs.accounts.length ? prefs.accounts : DEFAULT_PREFS.accounts;
+  const srcCategories = prefs?.categories || DEFAULT_PREFS.categories;
+  const toAccount = (item) => ({
+    id: uid('a_'),
+    name: String(item?.value ?? item ?? '').trim().slice(0, 60),
+    icon: String(item?.icon ?? 'wallet').slice(0, 30) || 'wallet',
+    ownerId: 'shared'
+  });
+  const toCategory = (item, fallbackIcon) => ({
+    id: uid('c_'),
+    name: String(item?.value ?? item ?? '').trim().slice(0, 40),
+    icon: String(item?.icon ?? fallbackIcon).slice(0, 30) || fallbackIcon
+  });
+  return {
+    accounts: srcAccounts.map(toAccount).filter((a) => a.name),
+    categories: {
+      expense: (srcCategories.expense || []).map((c) => toCategory(c, 'receipt')).filter((c) => c.name),
+      income: (srcCategories.income || []).map((c) => toCategory(c, 'briefcase')).filter((c) => c.name)
+    }
   };
 }
 function str(v, max = 200) { return String(v ?? '').slice(0, max); }
@@ -430,7 +457,7 @@ export const DEFAULT_SETTINGS = {
   loginAlertThreshold: 10,
   escrowEnabled: true,
   maintenance: false,
-  version: '1.2.24',
+  version: '1.3.0',
   installedAt: now()
 };
 
@@ -453,9 +480,10 @@ export function seedData() {
   // 首次安装后用 admin / Admin@123456 登录，请立即修改密码。
   const admin = createUser({ username: 'admin', password: 'Admin@123456', displayName: '系统管理员', email: 'admin@lpn.local', role: 'admin', escrowEnabled: true });
   const adminDefault = makeBook(admin.id, '默认账簿', 'book', '#6366f1', true);
+  Object.assign(adminDefault, bookEntitiesFromPrefs(admin.prefs));
 
   return {
-    version: 4,
+    version: 5,
     settings: { ...DEFAULT_SETTINGS },
     users: [admin],
     vault: [],
@@ -525,9 +553,11 @@ export function normalizeData(data) {
   const fromV1 = Number(data.version) < 2;
   const fromV2 = Number(data.version) < 3;
   const fromV3 = Number(data.version) < 4;
+  const fromV4 = Number(data.version) < 5;
   if (fromV1) { data.version = 2; touch(); }
   if (fromV2) { data.version = 3; touch(); }
   if (fromV3) { data.version = 4; touch(); }
+  if (fromV4) { data.version = 5; touch(); }
   for (const key of ['users', 'vault', 'books', 'ledger', 'notes', 'shares', 'friends', 'notifications', 'audits', 'backups']) {
     if (!Array.isArray(data[key])) { data[key] = []; touch(); }
   }
@@ -571,6 +601,18 @@ export function normalizeData(data) {
         }
       }
     }
+    // 为分组 / 账户 / 分类补齐稳定 id：改名级联按 id 识别，老数据首次启动需补 id，
+    // 否则升级后第一次改名不会级联（且仍可能触发旧的按位置误判）。
+    const ensureIds = (list) => {
+      if (!Array.isArray(list)) return;
+      for (const it of list) {
+        if (it && typeof it === 'object' && !it.id) { it.id = uid('l_'); touch(); }
+      }
+    };
+    ensureIds(u.prefs.folders);
+    ensureIds(u.prefs.accounts);
+    ensureIds(u.prefs.categories?.expense);
+    ensureIds(u.prefs.categories?.income);
     // 兼容旧版：4 个独立开关合并为整体开关（默认开）
     if (typeof u.prefs.vaultCards !== 'boolean') {
       u.prefs.vaultCards = collapseCards(u.prefs.vaultCards);
@@ -653,6 +695,91 @@ export function normalizeData(data) {
       touch();
     }
     if (book && l.userId !== book.userId) { l.userId = book.userId; touch(); }
+  }
+  // v5：账簿级账户 / 分类实体；账目通过 id 引用，名称保留为快照
+  const usersById = new Map(data.users.map((u) => [u.id, u]));
+  const booksWithRecords = new Set(data.ledger.map((l) => l.bookId).filter(Boolean));
+  const normName = (v, max) => String(v ?? '').trim().slice(0, max);
+  for (const b of data.books) {
+    const owner = usersById.get(b.userId);
+    if (!Array.isArray(b.accounts)) { b.accounts = []; touch(); }
+    const seenAccounts = new Set();
+    b.accounts = b.accounts.filter((a) => {
+      if (!a || typeof a !== 'object') return false;
+      const name = normName(a.name, 60);
+      if (!name) return false;
+      const ownerId = a.ownerId === 'shared' || usersById.has(a.ownerId) ? a.ownerId : 'shared';
+      if (a.name !== name || a.ownerId !== ownerId) { a.name = name; a.ownerId = ownerId; touch(); }
+      if (!a.icon) { a.icon = 'wallet'; touch(); }
+      if (!a.id) { a.id = uid('a_'); touch(); }
+      const key = `${a.ownerId}::${a.name}`;
+      if (seenAccounts.has(key)) return false;
+      seenAccounts.add(key);
+      return true;
+    });
+    // 升级或新建的空账簿：用所有者的个人账户作为初始模板
+    if (!b.accounts.length && (fromV4 || !booksWithRecords.has(b.id))) {
+      b.accounts = bookEntitiesFromPrefs(owner?.prefs).accounts;
+      touch();
+    }
+    if (!b.categories || typeof b.categories !== 'object') { b.categories = { expense: [], income: [] }; touch(); }
+    for (const type of ['expense', 'income']) {
+      if (!Array.isArray(b.categories[type])) { b.categories[type] = []; touch(); }
+      const seenCats = new Set();
+      b.categories[type] = b.categories[type].filter((c) => {
+        if (!c || typeof c !== 'object') return false;
+        const name = normName(c.name, 40);
+        if (!name) return false;
+        if (c.name !== name) { c.name = name; touch(); }
+        if (!c.icon) { c.icon = type === 'income' ? 'briefcase' : 'receipt'; touch(); }
+        if (!c.id) { c.id = uid('c_'); touch(); }
+        if (seenCats.has(c.name)) return false;
+        seenCats.add(c.name);
+        return true;
+      });
+      if (!b.categories[type].length && (fromV4 || !booksWithRecords.has(b.id))) {
+        b.categories[type] = bookEntitiesFromPrefs(owner?.prefs).categories[type];
+        touch();
+      }
+    }
+  }
+  for (const l of data.ledger) {
+    const book = bookById(l.bookId);
+    if (!book) continue;
+    const ensureAccount = (name) => {
+      const n = normName(name, 60) || '默认账户';
+      let a = book.accounts.find((x) => x.name === n);
+      if (!a) {
+        a = { id: uid('a_'), name: n, icon: 'wallet', ownerId: 'shared' };
+        book.accounts.push(a);
+        touch();
+      }
+      return a;
+    };
+    if (l.account || l.accountId) {
+      const acc = book.accounts.find((a) => a.id === l.accountId) || ensureAccount(l.account);
+      if (l.accountId !== acc.id) { l.accountId = acc.id; touch(); }
+      if (l.account !== acc.name) { l.account = acc.name; touch(); }
+    }
+    if (l.type === 'transfer' && (l.toAccount || l.toAccountId)) {
+      const acc = book.accounts.find((a) => a.id === l.toAccountId) || ensureAccount(l.toAccount);
+      if (l.toAccountId !== acc.id) { l.toAccountId = acc.id; touch(); }
+      if (l.toAccount !== acc.name) { l.toAccount = acc.name; touch(); }
+    }
+    if (l.type === 'income' || l.type === 'expense') {
+      const list = book.categories[l.type];
+      let cat = list.find((c) => c.id === l.categoryId) || list.find((c) => c.name === normName(l.category, 40));
+      if (!cat) {
+        cat = { id: uid('c_'), name: normName(l.category, 40) || '其他', icon: 'receipt' };
+        list.push(cat);
+        touch();
+      }
+      if (l.categoryId !== cat.id) { l.categoryId = cat.id; touch(); }
+      if (l.category !== cat.name) { l.category = cat.name; touch(); }
+    } else if (l.categoryId) {
+      l.categoryId = '';
+      touch();
+    }
   }
   for (const n of data.notes) {
     if (!NOTE_TYPES.includes(n.noteType)) { n.noteType = 'sticky'; touch(); }

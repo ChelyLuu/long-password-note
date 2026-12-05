@@ -4,11 +4,12 @@ import Modal from './Modal.vue';
 import Icon from './Icon.vue';
 import Avatar from './Avatar.vue';
 import SelectMenu from './SelectMenu.vue';
+import BookLedgerEntitiesPanel from './BookLedgerEntitiesPanel.vue';
 import { api } from '../api';
 import { toast, confirm } from '../state';
 import { t } from '../locales';
 import { formatDate } from '../utils/format';
-import type { ShareItem, FriendItem, FriendsPayload, ResourceType, SharePermission, SelectOption } from '../types';
+import type { ShareItem, FriendItem, FriendsPayload, ResourceType, SharePermission, SelectOption, BookItem } from '../types';
 
 const props = defineProps<{
   open: boolean;
@@ -18,11 +19,14 @@ const props = defineProps<{
   canManage: boolean;
   ownerName?: string;
   permission?: SharePermission;
+  initialTab?: 'members' | 'entities';
 }>();
 const emit = defineEmits<{ close: []; changed: []; goFriends: [] }>();
 
 const shares = ref<ShareItem[]>([]);
 const friends = ref<FriendItem[]>([]);
+const book = ref<BookItem | null>(null);
+const tab = ref<'members' | 'entities'>('members');
 const loading = ref(false);
 const busy = ref(false);
 const selectedFriend = ref('');
@@ -48,17 +52,22 @@ const canAdd = computed(() => props.canManage && !!selectedFriend.value && !busy
 const resourceLabel = computed(() => props.resourceType === 'book' ? t('share.book') : t('share.note'));
 const resourceIcon = computed(() => props.resourceType === 'book' ? 'book' : 'note');
 const myLevel = computed(() => props.permission === 'edit' ? 'edit' : 'read');
+// 账簿的账户 / 分类属于协作配置：账簿所有者与可写成员都可在「账户与分类」页签维护
+const isBookResource = computed(() => props.resourceType === 'book' && !!book.value && Array.isArray(book.value.accounts));
+const canWriteBook = computed(() => props.canManage || props.permission === 'edit');
 
 async function load() {
   if (!props.resourceId) return;
   loading.value = true;
   try {
-    const [data, friendData] = await Promise.all([
+    const [data, friendData, books] = await Promise.all([
       api<{ outgoing: ShareItem[]; incoming: ShareItem[] }>('/api/shares'),
-      api<FriendsPayload>('/api/friends')
+      api<FriendsPayload>('/api/friends'),
+      props.resourceType === 'book' ? api<BookItem[]>('/api/books') : Promise.resolve(null)
     ]);
     shares.value = data.outgoing.filter((s) => s.resourceType === props.resourceType && s.resourceId === props.resourceId);
     friends.value = friendData.friends;
+    if (books) book.value = books.find((b) => b.id === props.resourceId) || null;
     if (selectedFriend.value && sharedUsernames.value.has(selectedFriend.value)) selectedFriend.value = '';
   } catch (e: any) { toast(e.message, 'error'); }
   loading.value = false;
@@ -67,9 +76,15 @@ watch(() => [props.open, props.resourceId, props.canManage], () => {
   if (props.open) {
     selectedFriend.value = '';
     permission.value = 'read';
+    tab.value = props.initialTab === 'entities' ? 'entities' : 'members';
     load();
   }
 }, { immediate: true });
+
+async function onEntitiesChanged() {
+  await load();
+  emit('changed');
+}
 
 async function add() {
   if (!canAdd.value) return;
@@ -125,7 +140,16 @@ function goFriends() {
       <span v-if="canManage" class="badge info"><Icon name="users" :size="12" /> {{ t('share.friendCount', { n: friends.length }) }}</span>
     </div>
 
-    <template v-if="!canManage">
+    <div v-if="isBookResource" class="row mb-16" style="gap:8px">
+      <button class="btn sm" :class="{ primary: tab === 'members' }" @click="tab = 'members'"><Icon name="users" :size="14" /> {{ t('share.tabMembers') }}</button>
+      <button class="btn sm" :class="{ primary: tab === 'entities' }" @click="tab = 'entities'"><Icon name="wallet" :size="14" /> {{ t('share.tabEntities') }}</button>
+    </div>
+
+    <div v-if="tab === 'entities' && book" class="share-section">
+      <BookLedgerEntitiesPanel :book="book" :can-write="canWriteBook" @changed="onEntitiesChanged" />
+    </div>
+
+    <template v-if="tab === 'members' && !canManage">
       <div class="share-viewonly">
         <span class="sv-icon" :class="myLevel"><Icon :name="myLevel === 'edit' ? 'pencil' : 'eye'" :size="20" /></span>
         <div class="sv-main">
@@ -137,7 +161,7 @@ function goFriends() {
       <div class="share-tip"><Icon name="info" :size="16" /><span>{{ t('share.viewOnlyDesc') }} · {{ t('share.readOnlyTip') }}</span></div>
     </template>
 
-    <template v-else>
+    <template v-else-if="tab === 'members'">
       <div class="share-section">
         <div class="share-section-head">
           <div>

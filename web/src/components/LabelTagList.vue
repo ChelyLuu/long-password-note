@@ -51,7 +51,8 @@ function save() {
   if (dup) { toast(t('set.duplicate'), 'error'); return; }
   const next = props.modelValue.slice();
   if (editing.value < 0) next.push({ value: v, icon });
-  else next[editing.value] = { value: v, icon };
+  // 编辑时保留原有 id：服务端靠 id 识别改名，丢了 id 就无法级联更新历史
+  else next[editing.value] = { ...props.modelValue[editing.value], value: v, icon };
   open.value = false;
   commit(next);
 }
@@ -73,7 +74,7 @@ async function remove(i: number) {
     </div>
     <p v-if="hint" class="field-hint" style="margin-top:-4px;margin-bottom:12px">{{ hint }}</p>
     <div class="tag-list">
-      <div v-for="(it, i) in modelValue" :key="i" class="tag-chip">
+      <div v-for="(it, i) in modelValue" :key="it.id || i" class="tag-chip">
         <span class="tag-chip-icon"><Icon :name="it.icon || defaultIcon || 'tag'" :size="14" /></span>
         <span class="tag-chip-name">{{ it.value }}</span>
         <span class="tag-chip-actions">

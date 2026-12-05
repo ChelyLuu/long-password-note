@@ -8,7 +8,7 @@ import { api } from '../../api';
 import { session, go, toast } from '../../state';
 import { t } from '../../locales';
 import { money, formatDate, relativeTime } from '../../utils/format';
-import type { VaultItem, NoteItem, AuditItem } from '../../types';
+import type { VaultItem, NoteItem, AuditItem, BookItem } from '../../types';
 
 const stats = reactive({ vault: 0, ledger: 0, notes: 0, audits: 0 });
 const vaults = ref<VaultItem[]>([]);
@@ -16,9 +16,14 @@ const notes = ref<NoteItem[]>([]);
 const allNotes = ref<NoteItem[]>([]);
 const activity = ref<AuditItem[]>([]);
 const trend = ref<{ date: string; value: number }[]>([]);
-const accountBalances = ref<{ name: string; amount: number }[]>([]);
+const accountBalances = ref<{ name: string; amount: number; ownerId?: string; ownerName?: string }[]>([]);
 const spent = ref(0);
 const loading = ref(true);
+// 首页统计只汇总「当前默认账簿」：避免个人账簿与共享账簿里的同名账户（如都叫「微信零钱」）
+// 被合并成一行、余额混在一起。当前账簿与记账页共用 localStorage 的选择，可切换为共享账簿。
+const books = ref<BookItem[]>([]);
+const activeBookId = ref(localStorage.getItem('lpn.book') || '');
+const activeBook = computed(() => books.value.find((b) => b.id === activeBookId.value) || null);
 
 const greeting = () => t('home.title', { name: session.user?.displayName || '' });
 
@@ -55,11 +60,16 @@ const hasTrendData = computed(() => trend.value.some((x) => Number(x.value) > 0)
 // 各账户累计结余：收入 − 支出，包含历史月份；环形图按结余绝对值计算占比
 // 转账：转出账户 −金额，转入账户 +金额；账簿整体结余不受影响
 const accountDonut = computed(() => accountBalances.value
-  .map((row) => ({
-    name: row.name || t('ledger.accountNone'),
-    value: Math.abs(Number(row.amount) || 0),
-    amount: Number(row.amount) || 0
-  }))
+  .map((row) => {
+    const owner = row.ownerId && row.ownerId !== 'shared'
+      ? (row.ownerId === session.user?.id ? t('ledger.myAccount') : (row.ownerName || ''))
+      : '';
+    return {
+      name: owner ? `${owner} · ${row.name}` : (row.name || t('ledger.accountNone')),
+      value: Math.abs(Number(row.amount) || 0),
+      amount: Number(row.amount) || 0
+    };
+  })
   .filter((x) => x.value > 0)
   .sort((a, b) => b.value - a.value));
 const hasAccountData = computed(() => accountDonut.value.length > 0);
@@ -71,8 +81,17 @@ const lastActivity = computed(() => {
 async function load() {
   loading.value = true;
   try {
+    // 先确定当前默认账簿：首页统计只汇总该账簿，不跨账簿合并
+    try {
+      books.value = await api<BookItem[]>('/api/books');
+      if (!books.value.some((b) => b.id === activeBookId.value)) {
+        activeBookId.value = books.value.find((b) => b.isDefault)?.id || books.value[0]?.id || '';
+      }
+      localStorage.setItem('lpn.book', activeBookId.value);
+    } catch { /* 账簿加载失败时回退为不带 bookId 的全量统计 */ }
+    const bookParam = activeBookId.value ? `?bookId=${encodeURIComponent(activeBookId.value)}` : '';
     const [profile, summary, v, n] = await Promise.all([
-      api<any>('/api/profile'), api<any>('/api/ledger/summary'),
+      api<any>('/api/profile'), api<any>(`/api/ledger/summary${bookParam}`),
       api<VaultItem[]>('/api/vault'), api<NoteItem[]>('/api/notes')
     ]);
     stats.vault = profile.stats.vault;
@@ -110,7 +129,7 @@ onMounted(load);
     </div>
 
     <div class="card mt-16">
-      <div class="card-head"><div><h3>{{ t('ledger.byAccount') }}</h3><p>{{ t('ledger.cumulative') }}</p></div><Icon name="pie" :size="17" class="dim" /></div>
+      <div class="card-head"><div><h3>{{ t('ledger.byAccount') }}</h3><p>{{ t('ledger.cumulative') }}<template v-if="activeBook"> · {{ t('books.book') }}：{{ activeBook.name }}</template></p></div><Icon name="pie" :size="17" class="dim" /></div>
       <div class="card-body">
         <div v-if="loading" class="skeleton" style="height:140px" />
         <EmptyState v-else-if="!hasAccountData" icon="pie" :title="t('c.empty')" :hint="t('ledger.emptyHint')" />

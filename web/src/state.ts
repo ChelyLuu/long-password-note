@@ -50,6 +50,9 @@ export const ui = reactive({
 
 export const session = reactive({
   meta: null as Meta | null,
+  // 站点信息是否来自真实服务端响应：连接失败时 meta 可能保留旧缓存或离线兜底值，
+  // 不能据此展示「注册开关」等在线状态
+  metaOk: false,
   user: null as User | null,
   settings: null as Partial<SystemSettings> | null,
   ready: false,
@@ -238,11 +241,12 @@ export function refreshMeta(force = false): Promise<Meta | null> {
     try {
       const meta = await api<Meta>('/api/meta', { timeoutMs: 8000 });
       session.meta = meta;
+      session.metaOk = true;
       // 站点名称、默认语言/主题/强调色随每次 meta 刷新生效（含管理员保存设置之后）
       applySiteDefaults(meta);
       window.dispatchEvent(new CustomEvent(META_EVENT, { detail: meta }));
       return meta;
-    } catch { return session.meta; }
+    } catch { session.metaOk = false; return session.meta; }
   })().finally(() => { if (metaRequest === run) metaRequest = null; });
   metaRequest = run;
   return run;
@@ -259,6 +263,7 @@ export function resetForServerChange() {
   session.settings = null;
   session.locked = false;
   session.meta = null;
+  session.metaOk = false;
   metaRequest = null;
 }
 
@@ -281,7 +286,7 @@ export async function bootstrap() {
 
   const meta = await refreshMeta();
   if (!meta) {
-    session.meta = { app: 'LongPasswordNote', version: '1.2.24', siteName: '龙密记', siteHeadline: '密码 · 笔记 · 记账，一处安心收纳', siteSubtitle: '', defaultLang: 'zh-CN', defaultTheme: 'system', defaultAccent: '#6366f1', allowRegistration: false, maintenance: false, sessionMinutes: 720, minPasswordLength: 8, demo: {} } as Meta;
+    session.meta = { app: 'LongPasswordNote', version: '1.3.0', siteName: '龙密记', siteHeadline: '密码 · 笔记 · 记账，一处安心收纳', siteSubtitle: '', defaultLang: 'zh-CN', defaultTheme: 'system', defaultAccent: '#6366f1', allowRegistration: false, maintenance: false, sessionMinutes: 720, minPasswordLength: 8, demo: {} } as Meta;
     applySiteMeta(session.meta);
   }
   applyAppearance();
