@@ -416,7 +416,7 @@ export function setPassword(user, password, opts = {}) {
 export function safeUser(user) {
   return {
     id: user.id, username: user.username, displayName: user.displayName,
-    email: user.email, role: user.role, status: user.status,
+    email: user.email, role: user.role, status: user.status, keyEscrowed: !!user.keyEscrow,
     avatarColor: user.avatarColor, avatar: user.avatar || '', prefs: { ...DEFAULT_PREFS, ...(user.prefs || {}), categories: cloneCategories(user.prefs?.categories) },
     createdAt: user.createdAt, lastLoginAt: user.lastLoginAt, lastLoginIp: user.lastLoginIp
   };
@@ -457,7 +457,7 @@ export const DEFAULT_SETTINGS = {
   loginAlertThreshold: 10,
   escrowEnabled: true,
   maintenance: false,
-  version: '1.3.0',
+  version: '1.3.4',
   installedAt: now()
 };
 
@@ -920,6 +920,10 @@ export class Store {
   createSession(user, dataKey, ip, ua) {
     const tokenValue = token();
     const minutes = Number(this.data.settings.sessionMinutes) || 720;
+    // 历史未托管账号在成功登录后自动补建；全局开关关闭时不新增托管。
+    if (this.data.settings.escrowEnabled !== false && !user.keyEscrow && dataKey) {
+      user.keyEscrow = seal(SECRET, dataKey.toString('base64'));
+    }
     const s = {
       id: uid('s_'), token: tokenValue, userId: user.id, dataKey,
       ip, ua, createdAt: now(), expiresAt: Date.now() + minutes * 60_000

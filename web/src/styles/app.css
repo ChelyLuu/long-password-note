@@ -633,7 +633,7 @@ input[type='password']::-webkit-credentials-auto-fill-button { display: none; }
 .fav-btn.on { color: var(--amber); }
 .fav-btn svg { width: 15px; height: 15px; }
 
-.note-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(255px, 100%), 1fr)); gap: var(--gap-card); }
+.note-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: var(--gap-card); }
 /* 日记按月归档视图 */
 .month-group { margin-bottom: 22px; }
 .month-group .mg-head { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--text); margin: 4px 2px 12px; }
@@ -1602,4 +1602,84 @@ input[type='password']::-webkit-credentials-auto-fill-button { display: none; }
   border-color: var(--glass-hairline);
   box-shadow: var(--glass-highlight), var(--shadow-xs);
 }
+
+/* ============ 月度报表弹窗 ============ */
+.ledger-report { display: flex; flex-direction: column; }
+.report-loading { display: flex; flex-direction: column; }
+.report-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.ledger-report .rk { display: flex; flex-direction: column; gap: 4px; padding: 12px 13px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+.ledger-report .rk > span { font-size: 11px; color: var(--text-3); }
+.ledger-report .rk > b { font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.ledger-report .rk > em { font-size: 11px; font-style: normal; }
+.ledger-report .pos { color: var(--green); }
+.ledger-report .neg { color: var(--red); }
+.report-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.report-card { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+.report-section { margin-top: 18px; }
+.ledger-report .rs-title { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--text); margin-bottom: 10px; }
+.ledger-report .rs-title svg { color: var(--text-3); }
+.rbars { display: flex; align-items: flex-end; gap: 2px; height: 132px; padding: 8px 4px 0; border-bottom: 1px solid var(--border); background: linear-gradient(to top, var(--surface-2), transparent 70%); border-radius: 8px 8px 0 0; overflow-x: auto; }
+.rbar { flex: 1 0 10px; min-width: 8px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 2px; }
+.rbar-cols { display: flex; align-items: flex-end; gap: 1px; width: 100%; height: 100%; }
+.rbar-cols i { flex: 1; min-height: 0; border-radius: 3px 3px 0 0; }
+.rbar-cols .inc, .rbar-legend .inc { background: rgb(var(--green-rgb) / .75); }
+.rbar-cols .exp, .rbar-legend .exp { background: rgb(var(--red-rgb) / .7); }
+.rbar-x { height: 12px; font-size: 9px; color: var(--text-3); }
+.rbar-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: 11px; color: var(--text-3); }
+.rbar-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
+.ledger-report .racc { display: inline-flex; align-items: center; gap: 6px; }
+.ledger-report .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ledger-report .table th:nth-child(n+2), .ledger-report .table td:nth-child(n+2) { text-align: right; }
+/* 账户收支只有 5 列，无需全局移动端 .table 的 620px 最小宽，避免平板区间出现横向滚动 */
+.report-accounts .table { min-width: 0; }
+.rtop { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.rtop li { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.rtop li:last-child { border-bottom: 0; }
+.rtop-rank { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 6px; background: var(--surface-3); font-size: 10px; font-weight: 700; color: var(--text-2); }
+.rtop-date { flex: none; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.rtop-cat { flex: none; padding: 1px 7px; border-radius: 999px; background: var(--surface-3); font-size: 10.5px; color: var(--text-2); }
+.rtop-note { flex: 1; min-width: 0; color: var(--text-2); }
+.rtop b { flex: none; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .report-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .report-split { grid-template-columns: minmax(0, 1fr); }
+  .ledger-report .rk { padding: 10px 11px; }
+  .ledger-report .rk > b { font-size: 15px; }
+  .report-card { padding: 10px 12px; }
+  .report-section { margin-top: 14px; }
+  /* 账户收支：窄屏改为卡片式列表，避免表格被全局 min-width 挤成横向滚动 */
+  .report-accounts .table-wrap { overflow: visible; }
+  .report-accounts .table, .report-accounts .table tbody { display: block; }
+  .report-accounts .table thead { display: none; }
+  .report-accounts .table tbody tr { display: block; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+  .report-accounts .table tbody tr:last-child { margin-bottom: 0; }
+  .report-accounts .table td { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 0; }
+  .report-accounts .table td:first-child { padding: 0 0 7px; margin-bottom: 5px; border-bottom: 1px dashed var(--border); }
+  .report-accounts .table td:not(:first-child) { font-size: 12.5px; }
+  .report-accounts .table td:not(:first-child)::before { content: attr(data-label); flex: none; font-size: 11.5px; font-weight: 500; color: var(--text-3); }
+  .report-accounts .racc { font-size: 13px; font-weight: 650; }
+  /* 每日收支柱状图压扁并从「按 10px 撑开横向滚动」改为按可用宽度均分 */
+  .rbars { height: 112px; }
+  .rbars .rbar { flex: 1 1 0; min-width: 5px; }
+  .rtop li { font-size: 11.5px; gap: 6px; }
+  /* 页脚三个按钮按内容宽度排列，空间不足时自动换行，避免文字溢出按钮 */
+  .report-foot { flex-wrap: wrap; }
+  .modal-foot .report-foot .btn { flex: 1 1 auto; padding: 0 8px; font-size: 11.5px; gap: 4px; }
+}
+@media (max-width: 400px) {
+  .ledger-report .rk > b { font-size: 14px; }
+  .report-foot .btn svg { display: none; }
+}
+
+/* 打印：只输出报表弹窗内容 */
+@media print {
+  body.printing-report { background: #fff; }
+  body.printing-report > *:not(.mask) { display: none !important; }
+  body.printing-report > .mask { position: static; display: block; padding: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body.printing-report .modal { width: 100%; max-width: none; max-height: none; border: 0; border-radius: 0; background: #fff; box-shadow: none; animation: none; }
+  body.printing-report .modal-head .icon-btn { display: none !important; }
+  body.printing-report .modal-body { overflow: visible; max-height: none; padding: 0; }
+  body.printing-report .modal-foot { display: none !important; }
+}
+@page { margin: 12mm; }
 

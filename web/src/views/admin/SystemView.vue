@@ -6,13 +6,16 @@ import TimePicker from '../../components/TimePicker.vue';
 import { ACCENTS, session, confirm, toast, refreshMeta } from '../../state';
 import { LOCALE_META, t } from '../../locales';
 import { api } from '../../api';
-import type { BackupDiscovery, BackupPath, BackupPathCandidate, BackupRedundancyStatus, SystemSettings } from '../../types';
+import type { BackupDiscovery, BackupPath, BackupPathCandidate, BackupRedundancyStatus, EscrowRepairResult, EscrowStatus, SystemSettings } from '../../types';
 
 const form = reactive<Partial<SystemSettings>>({});
 const saving = ref(false);
 const loading = ref(true);
 const original = ref('');
 const clientUA = navigator.userAgent.slice(0, 42) + '…';
+const escrowStatus = ref<EscrowStatus | null>(null);
+const escrowSaving = ref(false);
+const escrowRepairing = ref(false);
 const langOptions = computed(() => Object.entries(LOCALE_META)
   .map(([value, meta]) => ({ value, label: meta.name, description: meta.short })));
 
@@ -22,7 +25,7 @@ async function load() {
     const s = await api<SystemSettings>('/api/admin/settings');
     Object.assign(form, s);
     original.value = JSON.stringify(s);
-    await refreshBackup();
+    await Promise.all([refreshBackup(), refreshEscrow()]);
   } catch (e: any) { toast(e.message, 'error'); }
   loading.value = false;
 }
@@ -34,7 +37,7 @@ async function save() {
     const s = await api<SystemSettings>('/api/admin/settings', { method: 'PUT', body });
     Object.assign(form, s);
     if (session.settings) Object.assign(session.settings, s);
-    await refreshBackup();
+    await Promise.all([refreshBackup(), refreshEscrow()]);
     await refreshMeta(true);
     toast(t('c.saved'));
   } catch (e: any) { toast(e.message, 'error'); }
@@ -53,6 +56,38 @@ async function saveRegistration(value: boolean) {
     form.allowRegistration = !value;
     toast(e.message, 'error');
   }
+}
+async function refreshEscrow() {
+  try { escrowStatus.value = await api<EscrowStatus>('/api/admin/escrow'); }
+  catch (e: any) { toast(e.message, 'error'); }
+}
+async function toggleEscrow() {
+  const value = !form.escrowEnabled;
+  if (!value && !await confirm(t('sy.escrowDisableTitle'), t('sy.escrowDisableConfirm'), true, t('sy.escrowDisableConfirmButton'))) return;
+  const previous = form.escrowEnabled;
+  form.escrowEnabled = value;
+  escrowSaving.value = true;
+  try {
+    await api<SystemSettings>('/api/admin/settings', { method: 'PUT', body: { escrowEnabled: value } });
+    if (session.settings) session.settings.escrowEnabled = value;
+    await refreshMeta(true);
+    await refreshEscrow();
+    toast(t('c.saved'));
+  } catch (e: any) {
+    form.escrowEnabled = previous;
+    toast(e.message, 'error');
+  }
+  escrowSaving.value = false;
+}
+async function repairEscrow() {
+  escrowRepairing.value = true;
+  try {
+    const result = await api<EscrowRepairResult>('/api/admin/escrow/repair', { method: 'POST' });
+    escrowStatus.value = result.status;
+    if (session.user) session.user.keyEscrowed = true;
+    toast(t(result.repaired ? 'sy.escrowRepairDone' : 'sy.escrowRepairNone', { n: result.repaired }));
+  } catch (e: any) { toast(e.message, 'error'); }
+  escrowRepairing.value = false;
 }
 async function resetDemo() {
   if (!await confirm(t('sy.resetDemo'), t('sy.resetDemoHint'), true, t('c.confirm'))) return;
@@ -289,7 +324,13 @@ onMounted(load);
               <div class="field full"><label class="field-label">{{ t('sy.ipAllowlist') }}</label><textarea v-model="form.ipAllowlist" class="input" rows="2" :placeholder="t('sy.ipAllowlistHint')"></textarea></div>
             </div>
             <label class="switch-row mt-8"><div><div class="sw-label">{{ t('sy.strongPwd') }}</div><div class="sw-hint">{{ t('sy.policyHint') }}</div></div><span class="switch"><input v-model="form.requireStrongPassword" type="checkbox" /><span class="track" /></span></label>
-            <label class="switch-row"><div><div class="sw-label">{{ t('sy.escrow') }}</div><div class="sw-hint">{{ t('sy.escrowHint') }}</div></div><span class="switch"><input v-model="form.escrowEnabled" type="checkbox" /><span class="track" /></span></label>
+            <label class="switch-row"><div><div class="sw-label">{{ t('sy.escrow') }}</div><div class="sw-hint">{{ t('sy.escrowHint') }}</div></div><span class="switch"><input :checked="!!form.escrowEnabled" :disabled="escrowSaving" type="checkbox" @click.prevent="toggleEscrow" /><span class="track" /></span></label>
+            <div v-if="escrowStatus" class="callout mt-8" style="flex-wrap:wrap">
+              <Icon name="info" />
+              <span>{{ t('sy.escrowStatus', { managed: escrowStatus.managed, unmanaged: escrowStatus.unmanaged }) }}<template v-if="escrowStatus.unmanaged"> · {{ t('sy.escrowRepairHint', { n: escrowStatus.onlineRecoverable }) }}</template></span>
+              <button v-if="escrowStatus.unmanaged" class="btn sm" style="margin-left:auto" :disabled="escrowRepairing || !form.escrowEnabled || !escrowStatus.onlineRecoverable" @click="repairEscrow"><Icon name="shieldCheck" /> {{ escrowRepairing ? t('c.loading') : t('sy.escrowRepair') }}</button>
+            </div>
+            <div v-if="escrowStatus?.unmanaged" class="field-hint mt-8">{{ t('sy.escrowOfflineHint') }}</div>
             <label class="switch-row"><div><div class="sw-label">{{ t('sy.maintenance') }}</div><div class="sw-hint">{{ t('sy.maintenanceHint') }}</div></div><span class="switch"><input v-model="form.maintenance" type="checkbox" /><span class="track" /></span></label>
             <label class="switch-row"><div><div class="sw-label">{{ t('sy.mfaRequired') }}</div><div class="sw-hint">{{ t('sy.mfaRequiredHint') }}</div></div><span class="switch"><input v-model="form.mfaRequired" type="checkbox" /><span class="track" /></span></label>
           </div>

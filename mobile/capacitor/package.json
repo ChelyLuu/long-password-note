@@ -1,6 +1,6 @@
 {
   "name": "long-password-note-mobile",
-  "version": "1.3.0",
+  "version": "1.3.4",
   "private": true,
   "type": "module",
   "description": "龙密记 · Android / iOS 外壳（Capacitor）",

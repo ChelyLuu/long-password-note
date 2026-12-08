@@ -6,6 +6,7 @@ import StatCard from '../../components/StatCard.vue';
 import Charts from '../../components/Charts.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import ShareDialog from '../../components/ShareDialog.vue';
+import LedgerReportDialog from '../../components/LedgerReportDialog.vue';
 import SelectMenu from '../../components/SelectMenu.vue';
 import DatePicker from '../../components/DatePicker.vue';
 import { api } from '../../api';
@@ -20,6 +21,7 @@ const BOOK_ICONS = ['book', 'wallet', 'briefcase', 'heart', 'home', 'users', 'co
 const BOOK_COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#ef4444', '#14b8a6', '#64748b', '#84cc16'];
 
 const month = ref(monthKey());
+const reportOpen = ref(false);
 const items = ref<LedgerItem[]>([]);
 const summary = ref<any>({ income: 0, expense: 0, balance: 0, count: 0, byCategory: [], trend: [], categories: { expense: [], income: [] } });
 // 顶部统计卡与「支出分类 / 每日支出」图表由同一个整体开关控制（默认开）
@@ -229,6 +231,13 @@ const accountFilterOptions = computed<SelectOption[]>(() => [
   { value: '', label: t('ledger.accountAll'), icon: 'wallet' },
   ...monthAccounts.value.map((a) => ({ value: a.id, label: a.label, icon: a.icon }))
 ]);
+const typeFilterOptions = computed<SelectOption[]>(() => [
+  { value: '', label: t('c.all'), icon: 'list' },
+  { value: 'expense', label: t('c.expense'), icon: 'trendingDown' },
+  { value: 'income', label: t('c.income'), icon: 'trendingUp' },
+  { value: 'transfer', label: t('c.transfer'), icon: 'arrowRight' },
+  { value: 'adjust', label: t('c.adjust'), icon: 'sliders' }
+]);
 const filtered = computed(() => items.value.filter((i) => (!typeFilter.value || i.type === typeFilter.value)
   && hitAccountFilter(i, accountFilter.value)
   && (!query.value.trim() || [i.note, i.category, i.account, i.toAccount].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()))));
@@ -259,6 +268,14 @@ const topCategory = computed(() => summary.value.byCategory?.[0]?.name || '—')
 const hasCategoryData = computed(() => (summary.value.byCategory || []).some((x: any) => Number(x.value) > 0));
 const hasTrendData = computed(() => (summary.value.monthTrend || []).some((x: any) => Number(x.value) > 0));
 const trendData = computed(() => (summary.value.monthTrend || []).map((x: any) => ({ date: x.date, value: Number(x.value) || 0 })));
+// 月报沿用当前账簿与账户筛选，标题里展示筛选范围
+const reportScopeLabel = computed(() => {
+  const parts: string[] = [];
+  if (activeBook.value?.name) parts.push(activeBook.value.name);
+  const acc = accountFilterOptions.value.find((o) => o.value === accountFilter.value && o.value);
+  if (acc) parts.push(acc.label);
+  return parts.join(' · ');
+});
 const avgDaily = computed(() => {
   const days = new Set(items.value
     .filter((i) => i.type === 'expense' || (accountFilter.value && i.type === 'transfer' && hitAccountFilter(i, accountFilter.value)))
@@ -415,11 +432,6 @@ async function remove(i: LedgerItem) {
   try { await api(`/api/ledger/${i.id}`, { method: 'DELETE' }); toast(t('c.deleted')); await load(); }
   catch (e: any) { toast(e.message, 'error'); }
 }
-function exportCsv() {
-  const rows = items.value.map((i) => [i.date, ledgerTypeLabel(i), i.amount, i.category, accountDisplay(i.account, i.accountId), i.toAccount ? accountDisplay(i.toAccount, i.toAccountId) : '', i.note]);
-  downloadText(toCSV([t('c.date'), t('c.type'), t('c.amount'), t('c.category'), t('c.account'), t('ledger.toAccount'), t('ledger.note')], rows), `long-password-note-ledger-${month.value}.csv`);
-  toast(t('c.export') + ' ✓', 'info');
-}
 
 function openBookManager() { Object.assign(bookForm, emptyBookForm()); bookModal.value = true; }
 const ownBook = (id: string) => books.value.find((b) => b.id === id && !b.shared);
@@ -520,7 +532,7 @@ onUnmounted(() => {
       <div><h1>{{ t('ledger.title') }}</h1><p>{{ t('ledger.subtitle') }}</p></div>
       <div class="page-actions">
         <button class="btn" @click="openBookManager"><Icon name="book" /> {{ t('books.manage') }}</button>
-        <button class="btn only-desktop" @click="exportCsv"><Icon name="download" /> {{ t('ledger.exportCsv') }}</button>
+        <button class="btn" @click="reportOpen = true"><Icon name="barChart" /> {{ t('ledger.report') }}</button>
         <button class="btn primary" :disabled="!canWrite" @click="openCreate"><Icon name="plus" /> {{ t('ledger.add') }}</button>
       </div>
     </div>
@@ -553,13 +565,7 @@ onUnmounted(() => {
           <button class="btn sm month-label" @click="month = monthKey()">{{ monthLabel(month) }}</button>
           <button class="btn sm" @click="shiftMonth(1)"><Icon name="chevronRight" /></button>
         </div>
-        <div class="segmented">
-          <button :class="{ active: !typeFilter }" @click="typeFilter = ''">{{ t('c.all') }}</button>
-          <button :class="{ active: typeFilter === 'expense' }" @click="typeFilter = 'expense'">{{ t('c.expense') }}</button>
-          <button :class="{ active: typeFilter === 'income' }" @click="typeFilter = 'income'">{{ t('c.income') }}</button>
-          <button :class="{ active: typeFilter === 'transfer' }" @click="typeFilter = 'transfer'">{{ t('c.transfer') }}</button>
-          <button :class="{ active: typeFilter === 'adjust' }" @click="typeFilter = 'adjust'">{{ t('c.adjust') }}</button>
-        </div>
+        <SelectMenu v-model="typeFilter" class="type-filter" :options="typeFilterOptions" size="sm" :aria-label="t('c.type')" />
         <SelectMenu v-model="accountFilter" class="account-filter" :options="accountFilterOptions" size="sm" :aria-label="t('ledger.accountFilter')" />
       </div>
       <div class="ledger-tools-row ledger-tools-search">
@@ -576,17 +582,6 @@ onUnmounted(() => {
       <StatCard icon="pie" tone="amber" :label="t('ledger.avgDaily')" :value="money(avgDaily)" :hint="`${t('ledger.topCategory')}: ${topCategory}`" :loading="loading" />
     </div>
 
-    <div v-if="showStats && !loading" class="balance-breakdown">
-      <div class="bb-item"><span class="bb-label">{{ t('ledger.openingBalance') }}</span><span class="bb-value">{{ money(summary.opening) }}</span></div>
-      <span class="bb-op">+</span>
-      <div class="bb-item"><span class="bb-label">{{ t('ledger.monthNet') }}</span><span class="bb-value" :class="summary.net < 0 ? 'neg' : 'pos'">{{ money(summary.net) }}</span></div>
-      <template v-if="summary.adjustSum">
-        <span class="bb-op">+</span>
-        <div class="bb-item"><span class="bb-label">{{ t('ledger.monthAdjust') }}</span><span class="bb-value" :class="summary.adjustSum < 0 ? 'neg' : 'pos'">{{ money(summary.adjustSum) }}</span></div>
-      </template>
-      <span class="bb-op">=</span>
-      <div class="bb-item bb-end"><span class="bb-label">{{ t('ledger.closingBalance') }}</span><span class="bb-value primary">{{ money(summary.balance) }}</span></div>
-    </div>
 
     <div v-if="showStats" class="grid g-1-2 mt-16">
       <div class="card">
@@ -715,6 +710,8 @@ onUnmounted(() => {
       </template>
     </Modal>
 
+    <LedgerReportDialog :open="reportOpen" :month="month" :book-id="activeBookId" :account="accountFilter" :scope-label="reportScopeLabel" @close="reportOpen = false" />
+
     <Modal :open="bookModal" width="normal" :title="t('books.manage')" :subtitle="t('books.createHint')" @close="bookModal = false">
       <div class="form-grid">
         <div class="field"><label class="field-label">{{ t('books.name') }}<span class="req">*</span></label><input v-model="bookForm.name" class="input" :placeholder="t('books.name')" /></div>
@@ -770,29 +767,3 @@ onUnmounted(() => {
       @close="shareModal = false" @changed="loadBooks" />
   </div>
 </template>
-
-<style scoped>
-.balance-breakdown {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  padding: 10px 14px;
-  margin-top: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  font-size: 13px;
-}
-.bb-item { display: flex; flex-direction: column; gap: 2px; }
-.bb-label { color: var(--text-3); font-size: 11px; }
-.bb-value { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-.bb-value.pos { color: var(--green); }
-.bb-value.neg { color: var(--red); }
-.bb-value.primary { color: var(--accent); }
-.bb-op { color: var(--text-3); font-weight: 600; }
-.bb-end { margin-left: auto; }
-@media (max-width: 560px) {
-  .bb-end { margin-left: 0; }
-}
-</style>

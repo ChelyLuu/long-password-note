@@ -278,11 +278,17 @@ onMounted(async () => {
           </div>
           <div class="switch-row">
             <div><div class="sw-label">{{ t('set.autoLock') }}</div><div class="sw-hint">{{ t('set.autoLockHint') }}</div></div>
-            <input v-model.number="security.autoLock" class="input" type="number" min="0" max="1440" style="width:88px" @change="saveSecurity({ autoLock: security.autoLock })" />
+            <div class="row" style="gap:6px;flex:none">
+              <input v-model.number="security.autoLock" class="input" type="number" min="0" max="1440" style="width:72px" @change="saveSecurity({ autoLock: security.autoLock })" />
+              <span class="dim fs-12" style="width:24px">{{ t('set.minutes') }}</span>
+            </div>
           </div>
           <div class="switch-row">
             <div><div class="sw-label">{{ t('set.clipboard') }}</div><div class="sw-hint">{{ t('set.clipboardHint') }}</div></div>
-            <input v-model.number="security.clipboardClear" class="input" type="number" min="0" max="600" style="width:88px" @change="saveSecurity({ clipboardClear: security.clipboardClear })" />
+            <div class="row" style="gap:6px;flex:none">
+              <input v-model.number="security.clipboardClear" class="input" type="number" min="0" max="600" style="width:72px" @change="saveSecurity({ clipboardClear: security.clipboardClear })" />
+              <span class="dim fs-12" style="width:24px">{{ t('set.seconds') }}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -333,7 +339,7 @@ onMounted(async () => {
       </div>
 
       <div class="card">
-        <div class="card-head"><h3><Icon name="info" :size="16" style="vertical-align:-3px;margin-right:7px" />{{ t('set.about') }}</h3><span class="badge accent">v{{ session.meta?.version || '1.3.0' }}</span></div>
+        <div class="card-head"><h3><Icon name="info" :size="16" style="vertical-align:-3px;margin-right:7px" />{{ t('set.about') }}</h3><span class="badge accent">v{{ session.meta?.version || '1.3.4' }}</span></div>
         <div class="card-body">
           <p class="muted fs-13 mb-16">{{ t('set.aboutText') }}</p>
           <div class="release-block" v-if="changelogItems.length || updatedAtText">

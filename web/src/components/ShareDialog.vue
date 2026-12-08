@@ -140,7 +140,7 @@ function goFriends() {
       <span v-if="canManage" class="badge info"><Icon name="users" :size="12" /> {{ t('share.friendCount', { n: friends.length }) }}</span>
     </div>
 
-    <div v-if="isBookResource" class="row mb-16" style="gap:8px">
+    <div v-if="isBookResource" class="row mb-16" style="gap:12px">
       <button class="btn sm" :class="{ primary: tab === 'members' }" @click="tab = 'members'"><Icon name="users" :size="14" /> {{ t('share.tabMembers') }}</button>
       <button class="btn sm" :class="{ primary: tab === 'entities' }" @click="tab = 'entities'"><Icon name="wallet" :size="14" /> {{ t('share.tabEntities') }}</button>
     </div>

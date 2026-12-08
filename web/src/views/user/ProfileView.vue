@@ -209,7 +209,7 @@ onBeforeUnmount(() => {
               <div class="field"><label class="field-label">{{ t('profile.newPwd') }}</label><input v-model="pwd.newPassword" class="input" type="password" autocomplete="new-password" /></div>
               <div class="field"><label class="field-label">{{ t('profile.confirmPwd') }}</label><input v-model="pwd.confirm" class="input" type="password" autocomplete="new-password" /></div>
             </div>
-            <div v-if="session.settings && session.settings.escrowEnabled === false" class="callout danger mt-16"><Icon name="alert" /><span>{{ t('profile.escrowOff') }}</span></div>
+            <div v-if="session.user?.keyEscrowed === false" class="callout danger mt-16"><Icon name="alert" /><span>{{ t('profile.escrowOff') }}</span></div>
             <div class="callout mt-16"><Icon name="info" /><span>{{ t('profile.pwdHint') }}</span></div>
             <button class="btn primary mt-16" :disabled="savingPwd || !pwd.oldPassword || !pwd.newPassword" @click="changePwd"><Icon name="shieldCheck" /> {{ t('profile.changePwd') }}</button>
           </div>

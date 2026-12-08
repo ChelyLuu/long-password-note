@@ -284,6 +284,20 @@ export function createApi(store) {
     try { return dataKeyFromEscrow(u); } catch { return null; }
   };
   const keyOf = (item, ctx) => ownerKey(item.userId) || ctx.session.dataKey;
+  const escrowOverview = () => {
+    const users = store.data.users || [];
+    const online = new Set();
+    for (const s of store.sessions.values()) {
+      if (s.expiresAt > Date.now() && s.dataKey) online.add(s.userId);
+    }
+    const unmanaged = users.filter((u) => !u.keyEscrow);
+    return {
+      total: users.length,
+      managed: users.length - unmanaged.length,
+      unmanaged: unmanaged.length,
+      onlineRecoverable: unmanaged.filter((u) => online.has(u.id)).length
+    };
+  };
   const accessLevel = (userId, resourceType, res) => {
     if (!res) return null;
     // 标记删除的账簿对所有人都只读（包括所有者），但分享关系仍保留，好友可进入备份
@@ -1352,11 +1366,13 @@ export function createApi(store) {
     }
     const [trendYear, trendMonth] = month.split('-').map(Number);
     const daysInMonth = new Date(trendYear, trendMonth, 0).getDate();
-    // 覆盖范围与「本月总额」口径一致：当月与历史月份画满整月（未来日无记录即为 0），
-    // 避免「总额含未来记录、趋势图只画到今天」的感官不一致；未来月份只画到已有记录的日期
+    // 当月只画到今天（如今天 12/8，则只画 12/1–12/8）；历史月份画满整月；
+    // 未来月份只画到已有记录的日期。X 轴刻度与数值标签的间隔由前端按点数与宽度动态抽稀。
     const currentMonth = todayKey.slice(0, 7);
     let lastDay = daysInMonth;
-    if (month > currentMonth) {
+    if (month === currentMonth) {
+      lastDay = Math.min(Math.max(Number(todayKey.slice(8, 10)) || 1, 1), daysInMonth);
+    } else if (month > currentMonth) {
       const days = accountAll
         .filter((l) => String(l.date || '').startsWith(month))
         .map((l) => Number(String(l.date).slice(8, 10)))
@@ -1381,6 +1397,209 @@ export function createApi(store) {
       categories: LEDGER_CATEGORIES, trend, monthTrend
     };
   });
+  // 月度报表：在 summary 口径上补收入分类、账户收支、Top 记录、环比与极值
+  add('GET', '/ledger/report', (ctx) => {
+    const todayKey = localDateTime().slice(0, 10);
+    const month = parseLedgerMonth(ctx.query.month) || todayKey.slice(0, 7);
+    const account = str(ctx.query.account);
+    const scope = ledgerScope(ctx);
+    const all = store.data.ledger.filter(scope);
+    const hitAccount = (id, name) => !!account && (id === account || name === account);
+    const accountAll = account
+      ? all.filter((l) => hitAccount(l.accountId, l.account) || hitAccount(l.toAccountId, l.toAccount))
+      : all;
+    const list = accountAll.filter((l) => String(l.date || '').startsWith(month));
+
+    const sum = (rows, fn) => round(rows.reduce((s, l) => s + fn(l), 0));
+    const incomeOf = (rows) => sum(rows.filter((l) => l.type === 'income'), (l) => l.amount)
+      + (account ? sum(rows.filter((l) => l.type === 'transfer' && hitAccount(l.toAccountId, l.toAccount)), (l) => l.amount) : 0);
+    const expenseOf = (rows) => sum(rows.filter((l) => l.type === 'expense'), (l) => l.amount)
+      + (account ? sum(rows.filter((l) => l.type === 'transfer' && hitAccount(l.accountId, l.account)), (l) => l.amount) : 0);
+    const income = incomeOf(list);
+    const expense = expenseOf(list);
+    const transferIn = account ? sum(list.filter((l) => l.type === 'transfer' && hitAccount(l.toAccountId, l.toAccount)), (l) => l.amount) : 0;
+    const transferOut = account ? sum(list.filter((l) => l.type === 'transfer' && hitAccount(l.accountId, l.account)), (l) => l.amount) : 0;
+    const adjust = sum(list.filter((l) => l.type === 'adjust'), (l) => Number(l.amount) || 0);
+
+    const [year, mon] = month.split('-').map(Number);
+    const daysInMonth = new Date(year, mon, 0).getDate();
+    const currentMonth = todayKey.slice(0, 7);
+    let lastDay = daysInMonth;
+    if (month === currentMonth) lastDay = Math.min(Math.max(Number(todayKey.slice(8, 10)) || 1, 1), daysInMonth);
+    else if (month > currentMonth) {
+      const days = list
+        .map((l) => Number(String(l.date || '').slice(8, 10)))
+        .filter((d) => Number.isInteger(d) && d >= 1 && d <= daysInMonth);
+      lastDay = days.length ? Math.max(...days) : 0;
+    }
+
+    // 期初/期末：与 summary 一致，跨月累计
+    let opening = 0;
+    let cumulative = 0;
+    for (const l of accountAll) {
+      const key = String(l.date || '').slice(0, 7);
+      if (!key || key > month) continue;
+      let delta = 0;
+      if (l.type === 'income') delta = l.amount;
+      else if (l.type === 'expense') delta = -l.amount;
+      else if (l.type === 'adjust') delta = Number(l.amount) || 0;
+      else if (l.type === 'transfer' && account) {
+        if (hitAccount(l.toAccountId, l.toAccount)) delta = l.amount;
+        else if (hitAccount(l.accountId, l.account)) delta = -l.amount;
+      }
+      cumulative += delta;
+      if (key < month) opening += delta;
+    }
+
+    const prevDate = new Date(year, mon - 2, 1);
+    const prevMonth = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+    const prevList = accountAll.filter((l) => String(l.date || '').startsWith(prevMonth));
+    const prevIncome = incomeOf(prevList);
+    const prevExpense = expenseOf(prevList);
+    const cmp = (cur, prev) => ({
+      prev: round(prev),
+      delta: round(cur - prev),
+      pct: prev > 0 ? Math.round(((cur - prev) / prev) * 1000) / 10 : null
+    });
+
+    const dayIncome = new Map();
+    const dayExpense = new Map();
+    for (const l of list) {
+      const key = String(l.date || '').slice(0, 10);
+      if (!key) continue;
+      if (l.type === 'income' || (account && l.type === 'transfer' && hitAccount(l.toAccountId, l.toAccount))) {
+        dayIncome.set(key, (dayIncome.get(key) || 0) + l.amount);
+      }
+      if (l.type === 'expense' || (account && l.type === 'transfer' && hitAccount(l.accountId, l.account))) {
+        dayExpense.set(key, (dayExpense.get(key) || 0) + l.amount);
+      }
+    }
+    const daily = [];
+    for (let d = 1; d <= lastDay; d++) {
+      const key = `${month}-${String(d).padStart(2, '0')}`;
+      daily.push({ date: key, income: round(dayIncome.get(key) || 0), expense: round(dayExpense.get(key) || 0) });
+    }
+
+    const catMap = (type) => {
+      const m = {};
+      for (const l of list) if (l.type === type) m[l.category || '其他'] = (m[l.category || '其他'] || 0) + l.amount;
+      const total = Object.values(m).reduce((s, v) => s + v, 0);
+      return Object.entries(m)
+        .map(([name, value]) => ({ name, value: round(value), pct: total > 0 ? Math.round((value / total) * 1000) / 10 : 0 }))
+        .sort((a, b) => b.value - a.value);
+    };
+
+    // 账户维度：转入计收入、转出计支出（与按账户筛选口径一致）
+    const accById = new Map();
+    const accByName = new Map();
+    for (const b of store.data.books) {
+      for (const a of bookAccounts(b)) {
+        if (!accById.has(a.id)) accById.set(a.id, a);
+        if (!accByName.has(a.name)) accByName.set(a.name, a);
+      }
+    }
+    const flows = new Map();
+    const accountKeyOf = (id, name) => {
+      const a = accById.get(id) || accByName.get(name);
+      return a ? `${a.ownerId}::${a.name}` : `shared::${name || ''}`;
+    };
+    const flowFor = (id, name) => {
+      const key = accountKeyOf(id, name);
+      if (!flows.has(key)) {
+        const a = accById.get(id) || accByName.get(name);
+        flows.set(key, {
+          key, name: a?.name || name || '', ownerId: a?.ownerId || 'shared',
+          ownerName: a ? accountOwnerName(a.ownerId) : '', icon: a?.icon || 'wallet',
+          matched: hitAccount(id, name),
+          opening: 0, income: 0, expense: 0, transfer: 0, adjust: 0
+        });
+      }
+      return flows.get(key);
+    };
+    for (const l of list) {
+      const amt = Number(l.amount) || 0;
+      if (l.type === 'transfer') {
+        flowFor(l.accountId, l.account).transfer -= amt;
+        flowFor(l.toAccountId, l.toAccount).transfer += amt;
+      } else if (l.type === 'adjust') {
+        flowFor(l.accountId, l.account).adjust += amt;
+      } else if (l.type === 'income') {
+        flowFor(l.accountId, l.account).income += amt;
+      } else {
+        flowFor(l.accountId, l.account).expense += amt;
+      }
+    }
+    // 上月结余：累计所选月份之前（不含当月）各账户的全部变动，转账在账户间对冲、校准计入
+    const openingMap = new Map();
+    for (const l of all) {
+      const key = String(l.date || '').slice(0, 7);
+      if (!key || key >= month) continue;
+      const amt = Number(l.amount) || 0;
+      if (l.type === 'transfer') {
+        const kFrom = accountKeyOf(l.accountId, l.account);
+        const kTo = accountKeyOf(l.toAccountId, l.toAccount);
+        openingMap.set(kFrom, (openingMap.get(kFrom) || 0) - amt);
+        openingMap.set(kTo, (openingMap.get(kTo) || 0) + amt);
+      } else if (l.type === 'adjust') {
+        const k = accountKeyOf(l.accountId, l.account);
+        openingMap.set(k, (openingMap.get(k) || 0) + amt);
+      } else {
+        const k = accountKeyOf(l.accountId, l.account);
+        openingMap.set(k, (openingMap.get(k) || 0) + (l.type === 'income' ? amt : -amt));
+      }
+    }
+    const accounts = [...flows.values()]
+      .filter((f) => !account || f.matched)
+      .map(({ matched, ...f }) => {
+        const opening = openingMap.get(f.key) || 0;
+        return {
+          ...f,
+          opening: round(opening),
+          income: round(f.income), expense: round(f.expense),
+          transfer: round(f.transfer), adjust: round(f.adjust),
+          net: round(opening + f.income - f.expense + f.transfer + f.adjust)
+        };
+      })
+      .sort((a, b) => (b.income + b.expense + Math.abs(b.transfer)) - (a.income + a.expense + Math.abs(a.transfer)));
+
+    const topExpenses = list
+      .filter((l) => l.type === 'expense')
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 5)
+      .map((l) => ({
+        id: l.id, date: String(l.date || ''), category: l.category || '',
+        account: l.account || '', note: l.note || '', amount: round(l.amount)
+      }));
+
+    const expenseDays = new Set();
+    for (const l of list) {
+      const isExpense = l.type === 'expense' || (account && l.type === 'transfer' && hitAccount(l.accountId, l.account));
+      if (isExpense) expenseDays.add(String(l.date || '').slice(0, 10));
+    }
+    let maxExpenseDay = null;
+    for (const d of daily) if (d.expense > 0 && (!maxExpenseDay || d.expense > maxExpenseDay.value)) maxExpenseDay = { date: d.date, value: d.expense };
+
+    return {
+      month,
+      range: { month, startDate: `${month}-01`, endDate: lastDay ? `${month}-${String(lastDay).padStart(2, '0')}` : '', days: lastDay },
+      totals: {
+        income: round(income), expense: round(expense), net: round(income - expense), count: list.length,
+        transferIn: round(transferIn), transferOut: round(transferOut), adjust: round(adjust)
+      },
+      balance: { opening: round(opening), closing: round(cumulative) },
+      compare: { income: cmp(income, prevIncome), expense: cmp(expense, prevExpense), net: cmp(income - expense, prevIncome - prevExpense) },
+      categories: { expense: catMap('expense'), income: catMap('income') },
+      daily,
+      accounts,
+      topExpenses,
+      extremes: {
+        maxExpenseDay,
+        avgDailyExpense: round(expense / Math.max(1, expenseDays.size)),
+        activeDays: new Set(list.map((l) => String(l.date || '').slice(0, 10))).size
+      }
+    };
+  });
+
   add('POST', '/ledger', (ctx) => {
     const book = writableBook(ctx, ctx.body.bookId, true);
     const patch = applyLedgerRefs(book, ctx.body, ledgerFields(ctx.body), ctx.user.id);
@@ -1870,7 +2089,7 @@ export function createApi(store) {
   add('POST', '/admin/users/:id/reset-password', (ctx) => {
     const u = store.user(ctx.params.id);
     if (!u) fail(404, '用户不存在');
-    if (!u.keyEscrow) fail(400, '该用户未启用密钥托管，管理员无法重置其密码，请由其本人登录后自行修改');
+    if (!u.keyEscrow) fail(400, '该账号未托管数据密钥，管理员无法重置并保留数据。请开启全局密钥托管，并由本人成功登录补建后再试');
     const pwd = str(ctx.body.password, 500);
     validatePassword(pwd, store.data.settings);
     try {
@@ -2070,6 +2289,21 @@ export function createApi(store) {
   }, { admin: true, audit: 'backup.remove_path' });
 
   add('GET', '/admin/settings', (ctx) => ({ ...DEFAULT_SETTINGS, ...store.data.settings }), { admin: true });
+  add('GET', '/admin/escrow', () => escrowOverview(), { admin: true });
+  add('POST', '/admin/escrow/repair', () => {
+    if (store.data.settings.escrowEnabled === false) fail(400, '请先开启密钥托管，再补建现有账号');
+    const repairedIds = new Set();
+    for (const s of store.sessions.values()) {
+      if (s.expiresAt <= Date.now() || !s.dataKey || repairedIds.has(s.userId)) continue;
+      const u = store.user(s.userId);
+      if (!u || u.keyEscrow) continue;
+      // 只能使用在线会话中已解锁的数据密钥，离线账号需本人下次成功登录后补建。
+      u.keyEscrow = seal(SECRET, s.dataKey.toString('base64'));
+      repairedIds.add(u.id);
+    }
+    if (repairedIds.size) store.save();
+    return { repaired: repairedIds.size, status: escrowOverview() };
+  }, { admin: true, audit: 'settings.escrow_repair' });
   add('PUT', '/admin/settings', (ctx) => {
     // backupPaths 只能经 /admin/backup-paths 维护，避免绕过授权目录与可写性校验
     const allowed = Object.keys(DEFAULT_SETTINGS).filter((k) => !['version', 'installedAt', 'backupPaths'].includes(k));

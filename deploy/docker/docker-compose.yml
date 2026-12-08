@@ -6,7 +6,7 @@ services:
       args:
         VITE_DEFAULT_SERVER: ${VITE_DEFAULT_SERVER:-}
         NODE_IMAGE: ${NODE_IMAGE:-node:22-alpine}
-    image: long-password-note:1.3.0
+    image: long-password-note:1.3.4
     container_name: long-password-note
     restart: unless-stopped
     ports:

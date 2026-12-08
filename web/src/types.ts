@@ -38,6 +38,7 @@ export interface User {
   lastLoginIp: string;
   counts?: { vault: number; ledger: number; notes: number };
   online?: boolean;
+  keyEscrowed?: boolean;
 }
 export interface SessionItem {
   id: string;
@@ -94,6 +95,32 @@ export interface LedgerItem {
   userId?: string; createdBy?: string; creatorId?: string;
   creatorName?: string; creatorUsername?: string;
   updatedBy?: string; updaterName?: string; updaterUsername?: string;
+}
+export interface LedgerReportCompareItem { prev: number; delta: number; pct: number | null }
+export interface LedgerReportCategory { name: string; value: number; pct: number }
+export interface LedgerReportDaily { date: string; income: number; expense: number }
+export interface LedgerReportAccount {
+  key: string; name: string; ownerId: string; ownerName: string; icon: string;
+  opening: number; income: number; expense: number; transfer: number; adjust: number; net: number;
+}
+export interface LedgerReportTop {
+  id: string; date: string; category: string; account: string; note: string; amount: number;
+}
+export interface LedgerReport {
+  month: string;
+  range: { month: string; startDate: string; endDate: string; days: number };
+  totals: { income: number; expense: number; net: number; count: number; transferIn: number; transferOut: number; adjust: number };
+  balance: { opening: number; closing: number };
+  compare: { income: LedgerReportCompareItem; expense: LedgerReportCompareItem; net: LedgerReportCompareItem };
+  categories: { expense: LedgerReportCategory[]; income: LedgerReportCategory[] };
+  daily: LedgerReportDaily[];
+  accounts: LedgerReportAccount[];
+  topExpenses: LedgerReportTop[];
+  extremes: {
+    maxExpenseDay: { date: string; value: number } | null;
+    avgDailyExpense: number;
+    activeDays: number;
+  };
 }
 export interface NoteItem {
   id: string; title: string; body: string; color: string; pinned: boolean;
@@ -177,6 +204,16 @@ export interface SystemSettings {
   lastAutoBackupDate?: string;
   escrowEnabled?: boolean; maintenance: boolean;
   version: string; installedAt: string;
+}
+export interface EscrowStatus {
+  total: number;
+  managed: number;
+  unmanaged: number;
+  onlineRecoverable: number;
+}
+export interface EscrowRepairResult {
+  repaired: number;
+  status: EscrowStatus;
 }
 
 export type NotificationType =
