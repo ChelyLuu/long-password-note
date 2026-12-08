@@ -1618,7 +1618,7 @@ input[type='password']::-webkit-credentials-auto-fill-button { display: none; }
 .report-section { margin-top: 18px; }
 .ledger-report .rs-title { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--text); margin-bottom: 10px; }
 .ledger-report .rs-title svg { color: var(--text-3); }
-.rbars { display: flex; align-items: flex-end; gap: 2px; height: 132px; padding: 8px 4px 0; border-bottom: 1px solid var(--border); background: linear-gradient(to top, var(--surface-2), transparent 70%); border-radius: 8px 8px 0 0; overflow-x: auto; }
+.rbars { display: flex; align-items: flex-end; gap: 2px; height: 132px; padding: 8px 4px 0; border-bottom: 1px solid var(--border); background: linear-gradient(to top, var(--surface-2), transparent 70%); border-radius: 8px 8px 0 0; overflow-x: auto; overflow-y: hidden; }
 .rbar { flex: 1 0 10px; min-width: 8px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 2px; }
 .rbar-cols { display: flex; align-items: flex-end; gap: 1px; width: 100%; height: 100%; }
 .rbar-cols i { flex: 1; min-height: 0; border-radius: 3px 3px 0 0; }
@@ -1632,6 +1632,9 @@ input[type='password']::-webkit-credentials-auto-fill-button { display: none; }
 .ledger-report .table th:nth-child(n+2), .ledger-report .table td:nth-child(n+2) { text-align: right; }
 /* 账户收支只有 5 列，无需全局移动端 .table 的 620px 最小宽，避免平板区间出现横向滚动 */
 .report-accounts .table { min-width: 0; }
+/* 月报页头月份步进器：与记账页月份控件同款（btn-group + month-label） */
+.report-head-sub { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; min-width: 0; }
+.report-scope { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-3); }
 .rtop { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .rtop li { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid var(--border); font-size: 12px; }
 .rtop li:last-child { border-bottom: 0; }
@@ -1658,6 +1661,10 @@ input[type='password']::-webkit-credentials-auto-fill-button { display: none; }
   .report-accounts .table td:not(:first-child) { font-size: 12.5px; }
   .report-accounts .table td:not(:first-child)::before { content: attr(data-label); flex: none; font-size: 11.5px; font-weight: 500; color: var(--text-3); }
   .report-accounts .racc { font-size: 13px; font-weight: 650; }
+  /* 页头步进器独占一行，月份按钮吃掉剩余宽度，与记账页移动端表现一致 */
+  .report-head-sub { gap: 8px; }
+  .report-head-sub .btn-group { flex: 1 1 100%; }
+  .report-head-sub .month-label { flex: 1 1 auto; min-width: 0; }
   /* 每日收支柱状图压扁并从「按 10px 撑开横向滚动」改为按可用宽度均分 */
   .rbars { height: 112px; }
   .rbars .rbar { flex: 1 1 0; min-width: 5px; }

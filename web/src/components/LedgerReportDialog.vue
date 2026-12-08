@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import Modal from './Modal.vue';
 import Charts from './Charts.vue';
 import Icon from './Icon.vue';
@@ -7,7 +7,7 @@ import EmptyState from './EmptyState.vue';
 import { api } from '../api';
 import { t } from '../locales';
 import { toast } from '../state';
-import { money, monthLabel, toCSV, downloadText } from '../utils/format';
+import { money, monthKey, monthLabel, toCSV, downloadText } from '../utils/format';
 import type { LedgerReport } from '../types';
 
 const props = defineProps<{
@@ -22,24 +22,67 @@ const emit = defineEmits<{ (e: 'close'): void }>();
 const report = ref<LedgerReport | null>(null);
 const loading = ref(false);
 const failed = ref('');
+/** 报表内独立浏览月份：只影响本次月报，不同步回记账页筛选 */
+const viewMonth = ref(props.month || monthKey());
+const isCurrentMonth = computed(() => viewMonth.value >= monthKey());
+
+let seq = 0;
+let debounce: number | undefined;
 
 async function load() {
+  const month = viewMonth.value;
+  const my = ++seq;
   loading.value = true;
   failed.value = '';
   try {
-    const q = new URLSearchParams({ month: props.month });
+    const q = new URLSearchParams({ month });
     if (props.bookId) q.set('bookId', props.bookId);
     if (props.account) q.set('account', props.account);
-    report.value = await api<LedgerReport>(`/api/ledger/report?${q.toString()}`);
+    const data = await api<LedgerReport>(`/api/ledger/report?${q.toString()}`);
+    if (my !== seq) return;
+    report.value = data;
   } catch (e: any) {
+    if (my !== seq) return;
     failed.value = e?.message || String(e);
     report.value = null;
   }
-  loading.value = false;
+  if (my === seq) loading.value = false;
 }
-watch(() => [props.open, props.month, props.bookId, props.account], () => {
-  if (props.open) load();
+
+function shiftMonth(n: number) {
+  const [y, m] = viewMonth.value.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  const next = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  if (n > 0 && next > monthKey()) return;
+  viewMonth.value = next;
+}
+/** 连续翻月时防抖，配合 seq 丢弃过期响应 */
+function scheduleLoad() {
+  if (debounce) window.clearTimeout(debounce);
+  debounce = window.setTimeout(load, 150);
+}
+watch(() => props.open, (v) => {
+  if (!v) return;
+  if (viewMonth.value === props.month) load();
+  else viewMonth.value = props.month;
 }, { immediate: true });
+watch([viewMonth, () => props.bookId, () => props.account], () => {
+  if (props.open) scheduleLoad();
+});
+
+// 弹窗打开时支持 ← / → 快速翻月，输入框聚焦时不拦截
+function onKey(e: KeyboardEvent) {
+  if (!props.open) return;
+  const el = e.target as HTMLElement | null;
+  if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); shiftMonth(-1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); shiftMonth(1); }
+}
+onMounted(() => window.addEventListener('keydown', onKey));
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey);
+  if (debounce) window.clearTimeout(debounce);
+});
 
 // 打印时隐藏应用其余部分，只输出报表弹窗
 watch(() => props.open, (v) => {
@@ -95,10 +138,19 @@ function printReport() { window.print(); }
   <Modal
     :open="open"
     :title="t('report.title')"
-    :subtitle="`${monthLabel(month)}${scopeLabel ? ' · ' + scopeLabel : ''}`"
     width="wide"
     @close="emit('close')"
   >
+    <template #sub>
+      <div class="report-head-sub">
+        <div class="btn-group">
+          <button class="btn sm" :aria-label="t('report.prevMonth')" @click="shiftMonth(-1)"><Icon name="chevronLeft" /></button>
+          <button class="btn sm month-label" :title="t('report.thisMonth')" @click="viewMonth = monthKey()">{{ monthLabel(viewMonth) }}</button>
+          <button class="btn sm" :disabled="isCurrentMonth" :aria-label="t('report.nextMonth')" @click="shiftMonth(1)"><Icon name="chevronRight" /></button>
+        </div>
+        <span v-if="scopeLabel" class="report-scope">{{ scopeLabel }}</span>
+      </div>
+    </template>
     <div class="ledger-report">
       <div v-if="loading" class="report-loading">
         <div class="skeleton" style="height:86px" />
