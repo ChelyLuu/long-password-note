@@ -18,7 +18,7 @@ FROM ${NODE_IMAGE}
 LABEL org.opencontainers.image.title="Long Password Note" \
       org.opencontainers.image.description="Self-hosted passwords, notes and ledger in one unified interface" \
       org.opencontainers.image.source="https://github.com/" \
-      org.opencontainers.image.version="1.3.5"
+      org.opencontainers.image.version="1.3.6"
 
 WORKDIR /app
 ENV NODE_ENV=production \
