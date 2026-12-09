@@ -5,6 +5,7 @@ import hilog from '@ohos.hilog';
 import userAuth from '@ohos.userIAM.userAuth';
 import notificationManager from '@ohos.notificationManager';
 import dataPreferences from '@ohos.data.preferences';
+import { reminderAgentManager } from '@kit.BackgroundTasksKit';
 import { ConfigurationConstant } from '@kit.AbilityKit';
 
 // 本地前端资源通过自定义源提供：
@@ -142,6 +143,173 @@ class LpnHostBridge {
     }).catch((e: Error) => {
       hilog.error(0x0000, TAG, 'publish notification failed: %{public}s', String(e));
     });
+  }
+
+  // ---- 本机定时提醒：用系统后台代理提醒（reminderAgent）在指定时间弹系统通知 ----
+  // 应用关闭 / 被杀进程时 SSE 长连接断开、服务端无处推送，到点不会响；
+  // 这里在设置提醒时把「何时响」交给系统级代理，由系统到点直接发通知，不依赖应用存活。
+  // noteId -> 系统返回的 reminderId，持久化到偏好，便于取消与跨会话对账。
+  private reminderMap: Map<string, number> = new Map();
+  private reminderLoaded: boolean = false;
+  private static readonly RM_PREFS: string = 'lpn_reminders';
+  private static readonly RM_KEY: string = 'map';
+
+  private loadReminderMap(): void {
+    if (this.reminderLoaded || this.ctx === null) return;
+    this.reminderLoaded = true;
+    try {
+      const store: dataPreferences.Preferences =
+        dataPreferences.getPreferencesSync(this.ctx, { name: LpnHostBridge.RM_PREFS });
+      const raw: string = String(store.getSync(LpnHostBridge.RM_KEY, ''));
+      if (raw.length > 0) {
+        const obj = JSON.parse(raw) as Record<string, number>;
+        for (const k of Object.keys(obj)) {
+          const v: number = Number(obj[k]);
+          if (!Number.isNaN(v)) this.reminderMap.set(k, v);
+        }
+      }
+    } catch (e) {
+      hilog.warn(0x0000, TAG, 'load reminder map failed: %{public}s', String(e));
+    }
+  }
+
+  private persistReminderMap(): void {
+    if (this.ctx === null) return;
+    try {
+      const store: dataPreferences.Preferences =
+        dataPreferences.getPreferencesSync(this.ctx, { name: LpnHostBridge.RM_PREFS });
+      const obj: Record<string, number> = {};
+      this.reminderMap.forEach((v: number, k: string): void => { obj[k] = v; });
+      store.putSync(LpnHostBridge.RM_KEY, JSON.stringify(obj));
+      store.flush();
+    } catch (e) {
+      hilog.warn(0x0000, TAG, 'persist reminder map failed: %{public}s', String(e));
+    }
+  }
+
+  // 鸿蒙 daysOfWeek：周一=1 … 周日=7；JS getDay() 周日=0
+  private harmonyDayOfWeek(jsDay: number): number {
+    return jsDay === 0 ? 7 : jsDay;
+  }
+
+  /**
+   * 调度/更新一条本机定时提醒。payloadJson 字段：
+   *   id, title, preview, reminderAt(ISO), repeat(none/daily/weekly/weekday), leadMin
+   * 返回 '1' 表示已受理（发布异步，结果写日志），'0' 表示宿主不可用。
+   */
+  scheduleReminder(payloadJson: string): string {
+    if (this.ctx === null) {
+      hilog.warn(0x0000, TAG, 'scheduleReminder: no ability context');
+      return '0';
+    }
+    this.loadReminderMap();
+    interface SchedulePayload {
+      id: string; title: string; preview: string;
+      reminderAt: string; repeat: string; leadMin: number;
+    }
+    let p: SchedulePayload;
+    try {
+      p = JSON.parse(payloadJson) as SchedulePayload;
+    } catch (e) {
+      hilog.warn(0x0000, TAG, 'scheduleReminder bad payload: %{public}s', String(e));
+      return '0';
+    }
+    let id: string = String(p.id ?? '');
+    let title: string = String(p.title ?? '');
+    let preview: string = String(p.preview ?? '');
+    let reminderAt: string = String(p.reminderAt ?? '');
+    let repeat: string = String(p.repeat ?? 'none');
+    let leadMin: number = Number(p.leadMin ?? 0);
+    if (Number.isNaN(leadMin)) leadMin = 0;
+    if (id.length === 0 || reminderAt.length === 0) return '0';
+    const base: number = new Date(reminderAt).getTime();
+    if (Number.isNaN(base)) return '0';
+    // 已逾期的交给 SSE 重连后补推，这里只调度未来时刻
+    const targetMs: number = base - leadMin * 60000;
+    if (targetMs <= Date.now()) {
+      this.cancelReminder(id);
+      return '1';
+    }
+    const target: Date = new Date(targetMs);
+    const days: number[] = [];
+    if (repeat === 'daily') { for (let i = 1; i <= 7; i++) days.push(i); }
+    else if (repeat === 'weekday') { for (let i = 1; i <= 5; i++) days.push(i); }
+    else if (repeat === 'weekly') { days.push(this.harmonyDayOfWeek(target.getDay())); }
+
+    const req: reminderAgentManager.ReminderRequestCalendar = {
+      reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_CALENDAR,
+      dateTime: {
+        year: target.getFullYear(),
+        month: target.getMonth() + 1,
+        day: target.getDate(),
+        hour: target.getHours(),
+        minute: target.getMinutes(),
+        second: target.getSeconds()
+      },
+      title: title.length > 0 ? title : '龙密记备忘',
+      content: preview.length > 0 ? preview : (title.length > 0 ? title : '龙密记备忘提醒'),
+      expiredContent: title.length > 0 ? title : '龙密记备忘',
+      ringDuration: 3,
+      snoozeTimes: 0,
+      timeInterval: 0
+    };
+    if (days.length > 0) {
+      req.daysOfWeek = days;
+    }
+    // 先取消旧的，避免同一笔记重复调度产生多条系统提醒
+    this.cancelReminder(id);
+    this.ensureNotifyEnabled().then((enabled: boolean) => {
+      if (!enabled) {
+        hilog.warn(0x0000, TAG, 'scheduleReminder skipped: notification disabled');
+        return;
+      }
+      reminderAgentManager.publishReminder(req).then((rid: number) => {
+        this.reminderMap.set(id, rid);
+        this.persistReminderMap();
+        hilog.info(0x0000, TAG, 'reminder published: note=%{public}s id=%{public}d', id, rid);
+      }).catch((e: Error) => {
+        hilog.error(0x0000, TAG, 'publishReminder failed: %{public}s', String(e));
+      });
+    }).catch((e: Error) => {
+      hilog.error(0x0000, TAG, 'scheduleReminder ensureNotify failed: %{public}s', String(e));
+    });
+    return '1';
+  }
+
+  cancelReminder(id: string): string {
+    this.loadReminderMap();
+    const rid: number | undefined = this.reminderMap.get(id);
+    if (rid === undefined) return '1';
+    this.reminderMap.delete(id);
+    this.persistReminderMap();
+    reminderAgentManager.cancelReminder(rid).then(() => {
+      hilog.info(0x0000, TAG, 'reminder canceled: note=%{public}s id=%{public}d', id, rid);
+    }).catch((e: Error) => {
+      hilog.warn(0x0000, TAG, 'cancelReminder failed: %{public}s', String(e));
+    });
+    return '1';
+  }
+
+  cancelAllReminders(): string {
+    this.loadReminderMap();
+    const ids: number[] = [];
+    this.reminderMap.forEach((v: number): void => { ids.push(v); });
+    this.reminderMap.clear();
+    this.persistReminderMap();
+    for (const rid of ids) {
+      reminderAgentManager.cancelReminder(rid).catch((e: Error) => {
+        hilog.warn(0x0000, TAG, 'cancelAllReminders one failed: %{public}s', String(e));
+      });
+    }
+    return '1';
+  }
+
+  /** 当前已调度的 noteId 列表（JSON 数组），供前端对账 */
+  listReminderNoteIds(): string {
+    this.loadReminderMap();
+    const arr: string[] = [];
+    this.reminderMap.forEach((_v: number, k: string): void => { arr.push(k); });
+    return JSON.stringify(arr);
   }
 
   setTheme(theme: string): string {
@@ -292,7 +460,8 @@ struct Index {
 
   private registerBridge(): void {
     try {
-      const methods: string[] = ['available', 'startVerify', 'verifyState', 'insets', 'setTheme', 'notify', 'notifyEnabled'];
+      const methods: string[] = ['available', 'startVerify', 'verifyState', 'insets', 'setTheme', 'notify', 'notifyEnabled',
+        'scheduleReminder', 'cancelReminder', 'cancelAllReminders', 'listReminderNoteIds'];
       this.controller.registerJavaScriptProxy(this.bioBridge, BIO_BRIDGE,
         methods, [], this.proxyPermission(methods));
       this.proxyBound = true;

@@ -21,6 +21,15 @@ declare global {
       notify?: (title: string, body: string) => string;
       /** 当前是否已允许通知，'1' / '0' */
       notifyEnabled?: () => string;
+      /**
+       * 本机定时提醒（鸿蒙 reminderAgent）：应用关闭后由系统到点弹通知。
+       * scheduleReminder 入参为 JSON：{id,title,preview,reminderAt,repeat,leadMin}；
+       * 返回 '1' 已受理 / '0' 不可用。取消/列表同理。
+       */
+      scheduleReminder?: (payloadJson: string) => string;
+      cancelReminder?: (id: string) => string;
+      cancelAllReminders?: () => string;
+      listReminderNoteIds?: () => string;
     };
   }
 }

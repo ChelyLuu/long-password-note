@@ -457,7 +457,7 @@ export const DEFAULT_SETTINGS = {
   loginAlertThreshold: 10,
   escrowEnabled: true,
   maintenance: false,
-  version: '1.3.5',
+  version: '1.3.6',
   installedAt: now()
 };
 
@@ -554,12 +554,19 @@ export function normalizeData(data) {
   const fromV2 = Number(data.version) < 3;
   const fromV3 = Number(data.version) < 4;
   const fromV4 = Number(data.version) < 5;
+  const fromV5 = Number(data.version) < 6;
   if (fromV1) { data.version = 2; touch(); }
   if (fromV2) { data.version = 3; touch(); }
   if (fromV3) { data.version = 4; touch(); }
   if (fromV4) { data.version = 5; touch(); }
+  if (fromV5) { data.version = 6; touch(); }
   for (const key of ['users', 'vault', 'books', 'ledger', 'notes', 'shares', 'friends', 'notifications', 'audits', 'backups']) {
     if (!Array.isArray(data[key])) { data[key] = []; touch(); }
+  }
+  // v6：分享请求引入待确认机制。老数据全部视为已接受（向后兼容）。
+  for (const s of data.shares) {
+    if (s && !s.status) { s.status = 'accepted'; touch(); }
+    // rejected 的分享不会被持久化（拒绝时直接删记录），此处无需处理
   }
   // 旧版把顶部统计卡拆成 4 个独立开关，现合并为整体开关：只要有任一项开启即视为开启
   const collapseCards = (v) => {

@@ -5,6 +5,7 @@
     { "name": "EntryAbility_label", "value": "龙密记" },
     { "name": "internet_reason", "value": "连接自建 Long Password Note 服务器以同步密码、笔记与账本数据" },
     { "name": "biometric_reason", "value": "验证本机指纹或人脸，以启用生物解锁" },
-    { "name": "keep_background_reason", "value": "退到后台后继续保持与自建服务器的实时连接，以便及时推送备忘提醒" }
+    { "name": "keep_background_reason", "value": "退到后台后继续保持与自建服务器的实时连接，以便及时推送备忘提醒" },
+    { "name": "agent_reminder_reason", "value": "在指定时间通过系统通知提醒备忘事项，应用关闭后仍能准时提醒" }
   ]
 }

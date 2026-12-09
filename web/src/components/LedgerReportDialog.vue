@@ -148,10 +148,16 @@ function printReport() { window.print(); }
           <button class="btn sm month-label" :title="t('report.thisMonth')" @click="viewMonth = monthKey()">{{ monthLabel(viewMonth) }}</button>
           <button class="btn sm" :disabled="isCurrentMonth" :aria-label="t('report.nextMonth')" @click="shiftMonth(1)"><Icon name="chevronRight" /></button>
         </div>
+        <span class="report-month-mobile">{{ monthLabel(viewMonth) }}</span>
         <span v-if="scopeLabel" class="report-scope">{{ scopeLabel }}</span>
       </div>
     </template>
     <div class="ledger-report">
+      <!-- 移动端：月份切换改为页面两侧悬浮按钮 -->
+      <div class="report-float-nav">
+        <button class="report-float-btn prev" type="button" :aria-label="t('report.prevMonth')" @click="shiftMonth(-1)"><Icon name="chevronLeft" :size="18" /></button>
+        <button class="report-float-btn next" type="button" :disabled="isCurrentMonth" :aria-label="t('report.nextMonth')" @click="shiftMonth(1)"><Icon name="chevronRight" :size="18" /></button>
+      </div>
       <div v-if="loading" class="report-loading">
         <div class="skeleton" style="height:86px" />
         <div class="skeleton mt-16" style="height:160px" />
@@ -234,7 +240,7 @@ function printReport() { window.print(); }
               </thead>
               <tbody>
                 <tr v-for="a in report.accounts" :key="a.key">
-                  <td><span class="racc"><Icon :name="a.icon" :size="13" /> {{ a.name }}<small v-if="a.ownerName" class="dim"> · {{ a.ownerName }}</small></span></td>
+                  <td><span class="racc"><Icon :name="a.icon" :size="13" /> {{ a.name }}<small v-if="a.ownerName" class="dim"> · {{ a.ownerName }}</small></span><b class="racc-net" :class="a.net < 0 ? 'neg' : 'pos'">{{ money(a.net) }}</b></td>
                   <td class="num" :data-label="t('report.prevBalance')" :class="a.opening < 0 ? 'neg' : ''">{{ money(a.opening) }}</td>
                   <td class="num pos" :data-label="t('report.income')">{{ money(a.income) }}</td>
                   <td class="num neg" :data-label="t('report.expense')">{{ money(a.expense) }}</td>

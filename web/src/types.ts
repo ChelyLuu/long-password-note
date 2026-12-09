@@ -133,7 +133,7 @@ export interface ShareItem {
   id: string; resourceType: ResourceType; resourceId: string; resourceName: string;
   ownerId: string; ownerName: string; sharedWith: string; username: string;
   displayName: string; avatarColor: string; avatar?: string; permission: SharePermission;
-  isFriend?: boolean; createdAt: string; updatedAt: string;
+  status: 'pending' | 'accepted'; isFriend?: boolean; createdAt: string; updatedAt: string;
 }
 export type FriendRelationState = 'none' | 'accepted' | 'pending-in' | 'pending-out';
 export interface FriendItem {
@@ -218,7 +218,7 @@ export interface EscrowRepairResult {
 
 export type NotificationType =
   | 'friend.request' | 'friend.accepted' | 'friend.declined' | 'friend.withdrawn' | 'friend.removed'
-  | 'share.created' | 'share.permission' | 'share.revoked' | 'share.left' | 'share.resourceDeleted'
+  | 'share.pending' | 'share.accepted' | 'share.rejected' | 'share.permission' | 'share.revoked' | 'share.left' | 'share.resourceDeleted'
   | 'book.deleting' | 'book.deleteCanceled'
   | 'record.created' | 'record.updated' | 'record.deleted'
   | 'note.reminder';

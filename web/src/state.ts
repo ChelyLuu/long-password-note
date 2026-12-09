@@ -3,7 +3,7 @@ import { api, getToken, setToken, getServerUrl } from './api';
 import { locale, setLocale, t } from './locales';
 import { systemTheme } from './systemTheme';
 import { syncHostTheme } from './harmonyInsets';
-import { initPush, closePush } from './push';
+import { initPush, closePush, cancelAllNativeReminders, syncMyNativeReminders } from './push';
 import type { Meta, User, Prefs, SystemSettings, NotificationItem, NotificationsPayload } from './types';
 
 export const ACCENTS = [
@@ -286,7 +286,7 @@ export async function bootstrap() {
 
   const meta = await refreshMeta();
   if (!meta) {
-    session.meta = { app: 'LongPasswordNote', version: '1.3.5', siteName: '龙密记', siteHeadline: '密码 · 笔记 · 记账，一处安心收纳', siteSubtitle: '', defaultLang: 'zh-CN', defaultTheme: 'system', defaultAccent: '#6366f1', allowRegistration: false, maintenance: false, sessionMinutes: 720, minPasswordLength: 8, demo: {} } as Meta;
+    session.meta = { app: 'LongPasswordNote', version: '1.3.6', siteName: '龙密记', siteHeadline: '密码 · 笔记 · 记账，一处安心收纳', siteSubtitle: '', defaultLang: 'zh-CN', defaultTheme: 'system', defaultAccent: '#6366f1', allowRegistration: false, maintenance: false, sessionMinutes: 720, minPasswordLength: 8, demo: {} } as Meta;
     applySiteMeta(session.meta);
   }
   applyAppearance();
@@ -355,6 +355,8 @@ export function applyAuthResult(res: any) {
   refreshNotifications();
   startNotificationPolling();
   initPush();
+  // 登录即对账本机提醒（自有 + 被分享），不依赖用户先打开笔记页
+  syncMyNativeReminders();
   // 管理员登录后默认进入服务器管理平台；普通用户按个人起始页偏好进入个人工作台
   if (res.user.role === 'admin') go('admin', 'overview');
   else go('user', res.user.prefs?.startPage || 'home');
@@ -375,6 +377,7 @@ export async function signOut(locked = false) {
   notifications.latest = [];
   notifications.loaded = false;
   closePush();
+  cancelAllNativeReminders();
   if (notifTimer) clearInterval(notifTimer);
   session.locked = locked;
   ui.appearanceOpen = false;

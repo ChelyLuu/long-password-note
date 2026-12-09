@@ -8,6 +8,7 @@ import { api } from '../../api';
 import { confirm, toast, go, session, route } from '../../state';
 import { t } from '../../locales';
 import { formatDate } from '../../utils/format';
+import { syncMyNativeReminders } from '../../push';
 import type { ShareItem, ResourceType } from '../../types';
 
 const outgoing = ref<ShareItem[]>([]);
@@ -59,6 +60,25 @@ async function remove(s: ShareItem) {
     await load();
   } catch (e: any) { toast(e.message, 'error'); }
 }
+async function accept(s: ShareItem) {
+  try {
+    await api(`/api/shares/${s.id}/accept`, { method: 'POST' });
+    toast(t('share.accepted'), 'success');
+    // 接受后立刻同步本机提醒（特别是备忘类型，家人设备到点要响）
+    syncMyNativeReminders();
+    await load();
+  } catch (e: any) { toast(e.message, 'error'); }
+}
+async function reject(s: ShareItem) {
+  if (!await confirm(t('share.reject'), t('share.rejectConfirm'), true, t('share.reject'))) return;
+  try {
+    await api(`/api/shares/${s.id}/reject`, { method: 'POST' });
+    toast(t('share.rejected'), 'info');
+    await load();
+  } catch (e: any) { toast(e.message, 'error'); }
+}
+function isPending(s: ShareItem) { return s.status === 'pending'; }
+function canOpen(s: ShareItem) { return !isPending(s); } // pending 时 accessLevel 返回 null，打不开
 const resourceLabel = (type: ResourceType) => type === 'book' ? t('share.book') : t('share.note');
 function onGoFriends() { dialog.value = false; tab.value = 'friends'; }
 </script>
@@ -104,15 +124,30 @@ function onGoFriends() { dialog.value = false; tab.value = 'friends'; }
               {{ resourceLabel(s.resourceType) }} ·
               {{ tab === 'incoming' ? t('share.sharedBy', { name: s.ownerName }) : t('share.sharedTo', { name: s.displayName }) }}
               · {{ formatDate(s.createdAt, true) }}
+              <span v-if="isPending(s)" class="badge warning" style="margin-left:6px">{{ t('share.pending') }}</span>
             </span>
           </div>
           <span class="badge" :class="s.permission === 'edit' ? 'accent' : 'info'">
             {{ s.permission === 'edit' ? t('share.edit') : t('share.read') }}
           </span>
           <span v-if="s.isFriend === false" class="badge warning">{{ t('share.notFriend') }}</span>
-          <button class="btn sm" @click="openResource(s)"><Icon name="external" /> {{ s.resourceType === 'book' ? t('share.openBook') : t('share.openNote') }}</button>
-          <button class="btn sm" @click="openShare(s)"><Icon name="sliders" /> {{ tab === 'outgoing' ? t('share.manage') : t('share.permission') }}</button>
-          <button class="icon-btn sm" style="color:var(--red)" :title="tab === 'incoming' ? t('share.leave') : t('share.remove')" @click="remove(s)"><Icon name="trash" :size="15" /></button>
+
+          <!-- pending incoming：同意/拒绝，没有打开/管理/退出（pending 不可访问） -->
+          <template v-if="tab === 'incoming' && isPending(s)">
+            <button class="btn sm" @click="accept(s)"><Icon name="check" /> {{ t('share.accept') }}</button>
+            <button class="btn sm" style="color:var(--red)" @click="reject(s)"><Icon name="close" /> {{ t('share.reject') }}</button>
+          </template>
+          <!-- accepted incoming：打开 + 退出 -->
+          <template v-else-if="tab === 'incoming'">
+            <button class="btn sm" @click="openResource(s)"><Icon name="external" /> {{ s.resourceType === 'book' ? t('share.openBook') : t('share.openNote') }}</button>
+            <button class="icon-btn sm" style="color:var(--red)" :title="t('share.leave')" @click="remove(s)"><Icon name="trash" :size="15" /></button>
+          </template>
+          <!-- outgoing：pending 时对方还没接受，隐藏"打开" -->
+          <template v-else>
+            <button v-if="canOpen(s)" class="btn sm" @click="openResource(s)"><Icon name="external" /> {{ s.resourceType === 'book' ? t('share.openBook') : t('share.openNote') }}</button>
+            <button class="btn sm" @click="openShare(s)"><Icon name="sliders" /> {{ tab === 'outgoing' ? t('share.manage') : t('share.permission') }}</button>
+            <button class="icon-btn sm" style="color:var(--red)" :title="t('share.remove')" @click="remove(s)"><Icon name="trash" :size="15" /></button>
+          </template>
         </div>
       </div>
     </template>

@@ -12,7 +12,7 @@ import {
   candidateBases, discoverCandidates, redundancyStatus,
   probePath, deviceOf, validateAddPath
 } from './backup-paths.js';
-import { publish } from './push.js';
+import { publish, publishMany, isOnline } from './push.js';
 
 export class ApiError extends Error {
   constructor(status, message, code = 'error') {
@@ -303,11 +303,25 @@ export function createApi(store) {
     // 标记删除的账簿对所有人都只读（包括所有者），但分享关系仍保留，好友可进入备份
     if (resourceType === 'book' && res.deletingAt) return 'read';
     if (res.userId === userId) return 'owner';
-    const s = store.data.shares.find((x) => x.resourceType === resourceType && x.resourceId === res.id && x.sharedWith === userId);
+    const s = store.data.shares.find((x) => x.resourceType === resourceType && x.resourceId === res.id && x.sharedWith === userId
+      && x.status === 'accepted'); // 仅已接受的分享才授予访问权限
     // 分享记录的 ownerId 必须与资源真实所有者一致，损坏/导入的脏记录不得授予权限
     if (!s || s.ownerId !== res.userId) return null;
     return s.permission;
   };
+  // 一条备忘提醒的所有接收者：所有者 + 所有已接受分享对象（pending 的不算）。
+  const reminderRecipients = (n) => {
+    const ids = [n.userId];
+    for (const s of store.data.shares) {
+      if (s.status === 'accepted' && s.resourceType === 'note' && s.resourceId === n.id && s.ownerId === n.userId
+        && !ids.includes(s.sharedWith)) ids.push(s.sharedWith);
+    }
+    return ids;
+  };
+  // 笔记是否已接受分享给指定用户（用于重连补推时覆盖「共享给我的」逾期提醒）
+  const sharedTo = (n, userId) => store.data.shares.some(
+    (s) => s.status === 'accepted' && s.resourceType === 'note' && s.resourceId === n.id && s.ownerId === n.userId && s.sharedWith === userId
+  );
   const defaultBookOf = (userId) => store.data.books.find((b) => b.userId === userId && b.isDefault)
     || store.data.books.find((b) => b.userId === userId) || null;
   const bookById = (id) => store.data.books.find((b) => b.id === id) || null;
@@ -427,6 +441,7 @@ export function createApi(store) {
       avatarColor: friend?.avatarColor || '#6366f1',
       avatar: friend?.avatar || '',
       permission: s.permission, isFriend: isFriend(s.ownerId, s.sharedWith),
+      status: s.status || 'accepted', // 老数据无 status 时默认 accepted
       createdAt: s.createdAt, updatedAt: s.updatedAt
     };
   };
@@ -482,7 +497,8 @@ export function createApi(store) {
     const ids = new Set();
     for (const s of store.data.shares) {
       if (s.resourceType !== type || s.resourceId !== id) continue;
-      // 历史分享保留，但非好友不再产生新通知
+      // 仅已接受的分享才接收资源变更通知；pending 的接收者还未获得访问权限，不需要知道内容变更
+      if (s.status !== 'accepted') continue;
       if (!isFriend(s.ownerId, s.sharedWith)) continue;
       ids.add(s.sharedWith);
     }
@@ -1565,7 +1581,7 @@ export function createApi(store) {
     const topExpenses = list
       .filter((l) => l.type === 'expense')
       .sort((a, b) => b.amount - a.amount)
-      .slice(0, 5)
+      .slice(0, 10)
       .map((l) => ({
         id: l.id, date: String(l.date || ''), category: l.category || '',
         account: l.account || '', note: l.note || '', amount: round(l.amount)
@@ -1810,12 +1826,18 @@ export function createApi(store) {
     const permission = ctx.body.permission === 'edit' ? 'edit' : 'read';
     let share = store.data.shares.find((s) => s.resourceType === type && s.resourceId === id && s.sharedWith === friend.id);
     const existed = !!share;
-    if (share) { share.permission = permission; share.updatedAt = now(); }
-    else {
-      share = { id: uid('sh_'), resourceType: type, resourceId: id, ownerId: ctx.user.id, sharedWith: friend.id, permission, createdAt: now(), updatedAt: now() };
+    if (share) {
+      // 已 pending：发起人重发不改变状态（保持 pending），只更新权限。已 accepted 的改权限发 share.permission 通知。
+      const wasPending = share.status === 'pending';
+      share.permission = permission; share.updatedAt = now();
+      if (wasPending) notifyShare(ctx, share, 'share.pending', { permission });
+      else notifyShare(ctx, share, 'share.permission', { permission });
+    } else {
+      // 新创建一律走待确认：被分享者需要主动点同意才获得访问权限
+      share = { id: uid('sh_'), resourceType: type, resourceId: id, ownerId: ctx.user.id, sharedWith: friend.id, permission, status: 'pending', createdAt: now(), updatedAt: now() };
       store.data.shares.push(share);
+      notifyShare(ctx, share, 'share.pending', { permission });
     }
-    notifyShare(ctx, share, existed ? 'share.permission' : 'share.created', { permission });
     ctx.auditExtra = { resourceType: type, resourceId: id, sharedWith: friend.id, permission, ownerId: ctx.user.id };
     return shareOut(share);
   }, { audit: 'share.create' });
@@ -1838,21 +1860,40 @@ export function createApi(store) {
   // 撤销分享：仅资源所有者
   add('DELETE', '/shares/:id', (ctx) => {
     const share = ownedShare(ctx);
-    notifyShare(ctx, share, 'share.revoked');
+    // pending 状态的接收者还不知道有这条分享，撤销无需通知；只有 accepted 的才需要告知
+    if (share.status === 'accepted') notifyShare(ctx, share, 'share.revoked');
     if (share.resourceType === 'book') detachMemberAccounts(share.resourceId, share.sharedWith);
     store.data.shares.splice(store.data.shares.indexOf(share), 1);
     return { ok: true };
   }, { audit: 'share.delete' });
   // 退出共享：被分享者主动放弃访问，与「撤销」分开，便于文案与审计区分
   add('POST', '/shares/:id/leave', (ctx) => {
-    const i = store.data.shares.findIndex((s) => s.id === ctx.params.id && s.sharedWith === ctx.user.id);
-    if (i < 0) fail(404, '分享不存在');
+    const i = store.data.shares.findIndex((s) => s.id === ctx.params.id && s.sharedWith === ctx.user.id && s.status === 'accepted');
+    if (i < 0) fail(404, '分享不存在或已退出');
     const share = store.data.shares[i];
     notifyShare(ctx, share, 'share.left');
     if (share.resourceType === 'book') detachMemberAccounts(share.resourceId, ctx.user.id);
     store.data.shares.splice(i, 1);
     return { ok: true };
   }, { audit: 'share.leave' });
+  // 同意分享：被分享者把 pending 记录转为 accepted，从此获得资源访问权限
+  add('POST', '/shares/:id/accept', (ctx) => {
+    const share = store.data.shares.find((s) => s.id === ctx.params.id && s.sharedWith === ctx.user.id && s.status === 'pending');
+    if (!share) fail(404, '待确认的分享请求不存在');
+    share.status = 'accepted';
+    share.updatedAt = now();
+    notifyShare(ctx, share, 'share.accepted'); // 通知发起者「对方同意了」
+    return shareOut(share);
+  }, { audit: 'share.accept' });
+  // 拒绝分享：被分享者删掉 pending 记录并通知发起者
+  add('POST', '/shares/:id/reject', (ctx) => {
+    const i = store.data.shares.findIndex((s) => s.id === ctx.params.id && s.sharedWith === ctx.user.id && s.status === 'pending');
+    if (i < 0) fail(404, '待确认的分享请求不存在');
+    const share = store.data.shares[i];
+    store.data.shares.splice(i, 1);
+    notifyShare(ctx, share, 'share.rejected'); // 通知发起者「对方拒绝了」
+    return { ok: true };
+  }, { audit: 'share.reject' });
 
   // ---------------- 笔记 ----------------
   add('GET', '/notes', (ctx) => {
@@ -2448,17 +2489,20 @@ export function createApi(store) {
       let changed = false;
       for (const n of store.data.notes) {
         if (n.noteType !== 'memo' || !n.reminderAt || n.reminderDone) continue;
-        if (userId && n.userId !== userId) continue;
+        // userId 非空 = 某用户刚连上 SSE 的补推：覆盖其 own 的 + 共享给其的逾期提醒
+        if (userId && n.userId !== userId && !sharedTo(n, userId)) continue;
         const lead = Number((n.meta && n.meta.leadMin) || 0) * 60000;
         const due = new Date(n.reminderAt).getTime() - lead;
         if (Number.isNaN(due) || nowMs < due) continue;
         const owner = store.user(n.userId);
         if (!owner || owner.status !== 'active') continue;
-        const delivered = userId ? true : isOnline(n.userId);
+        // 提醒接收者：所有者 + 所有已分享对象；任一在线即视为本次已送达，推进完成 / 重复
+        const recipients = reminderRecipients(n);
+        const delivered = userId ? true : recipients.some(isOnline);
         // 解密正文前若干字符作为预览（escrow 不可用时退化为空字符串）
         let preview = '';
         try { const k = ownerKey(n.userId); if (k) preview = (open(k, n.body) || '').replace(/\s+/g, ' ').slice(0, 120); } catch { /* noop */ }
-        publish(n.userId, 'reminder', {
+        publishMany(recipients, 'reminder', {
           id: n.id, title: n.title, preview,
           reminderAt: n.reminderAt, repeat: (n.meta && n.meta.repeat) || 'none'
         });

@@ -11,6 +11,7 @@ import { t } from './locales';
 import { notificationText } from './utils/notification';
 import { isDesktop } from './desktopWindow';
 import { isHarmonyBio } from './desktopBio';
+import type { NoteItem } from './types';
 
 let es: EventSource | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -78,6 +79,109 @@ export function osRequestNotify(): Promise<boolean> {
   return Notification.requestPermission().then((r) => r === 'granted').catch(() => false);
 }
 
+/* ---------- 本机定时提醒（鸿蒙 reminderAgent）----------
+ * SSE 只在应用存活时送达；关应用 / 杀进程后，由系统级代理提醒在到点时直接弹通知。
+ * 仅鸿蒙宿主实现了桥方法，其它环境（桌面 / 浏览器）仍走 SSE，这里静默降级。
+ */
+const LS_NATIVE_RM = 'lpn.nativeReminders'; // noteId -> 签名，避免重复发布
+
+export function nativeReminderSupported(): boolean {
+  return isHarmonyBio() && !!window.LpnHarmonyBio?.scheduleReminder;
+}
+
+function loadNativeRmCache(): Record<string, string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_NATIVE_RM) || '{}');
+    return raw && typeof raw === 'object' ? raw as Record<string, string> : {};
+  } catch { return {}; }
+}
+function saveNativeRmCache(map: Record<string, string>): void {
+  try {
+    if (Object.keys(map).length) localStorage.setItem(LS_NATIVE_RM, JSON.stringify(map));
+    else localStorage.removeItem(LS_NATIVE_RM);
+  } catch { /* 隐私模式可能不可用 */ }
+}
+
+// 提醒跟随笔记一起分享：所有者、可编辑、只读分享者都会在本机调度系统级提醒，
+// 这样「共享给家人」后家人设备到点也能响（应用关闭也由 reminderAgent 触发）。
+function isPendingFutureReminder(n: Pick<NoteItem, 'permission' | 'noteType' | 'reminderAt' | 'reminderDone'>): boolean {
+  return ['owner', 'edit', 'read'].includes(n.permission) && n.noteType === 'memo'
+    && !!n.reminderAt && !n.reminderDone && new Date(n.reminderAt).getTime() > Date.now();
+}
+
+/** 调度（或更新）单条笔记的本机提醒；不再需要时自动取消 */
+export function scheduleNativeReminder(n: NoteItem): void {
+  if (!nativeReminderSupported()) return;
+  const bridge = window.LpnHarmonyBio!;
+  try {
+    const cache = loadNativeRmCache();
+    const should = isPendingFutureReminder(n);
+    const signature = should
+      ? `${n.reminderAt}|${n.meta?.repeat || 'none'}|${n.meta?.leadMin || 0}|${n.title}`
+      : '';
+    if (!should) {
+      if (cache[n.id]) {
+        try { bridge.cancelReminder?.(n.id); } catch { /* noop */ }
+        delete cache[n.id];
+        saveNativeRmCache(cache);
+      }
+      return;
+    }
+    if (cache[n.id] === signature) return; // 未变化，跳过避免重复发布
+    const preview = (n.body || '').replace(/\s+/g, ' ').slice(0, 200);
+    const payload = JSON.stringify({
+      id: n.id, title: n.title || '备忘', preview,
+      reminderAt: n.reminderAt, repeat: n.meta?.repeat || 'none', leadMin: Number(n.meta?.leadMin) || 0
+    });
+    const ok = bridge.scheduleReminder?.(payload) === '1';
+    if (ok) cache[n.id] = signature; else delete cache[n.id];
+    saveNativeRmCache(cache);
+  } catch { /* 桥不可用，降级到 SSE */ }
+}
+
+/** 取消单条笔记的本机提醒（删除 / 取消提醒时调用） */
+export function cancelNativeReminder(id: string): void {
+  if (!nativeReminderSupported()) return;
+  try { window.LpnHarmonyBio!.cancelReminder?.(id); } catch { /* noop */ }
+  const cache = loadNativeRmCache();
+  if (cache[id]) { delete cache[id]; saveNativeRmCache(cache); }
+}
+
+/** 登出 / 切换账号时清空本机全部提醒 */
+export function cancelAllNativeReminders(): void {
+  if (!nativeReminderSupported()) return;
+  try { window.LpnHarmonyBio!.cancelAllReminders?.(); } catch { /* noop */ }
+  try { localStorage.removeItem(LS_NATIVE_RM); } catch { /* noop */ }
+}
+
+/**
+ * 全量对账：以服务端笔记列表为准，调度缺失 / 变更的、取消多余的本机提醒。
+ * 处理跨设备删除、服务端推进重复周期、逾期后重开等场景。
+ */
+export function syncNativeReminders(list: NoteItem[]): void {
+  if (!nativeReminderSupported()) return;
+  const bridge = window.LpnHarmonyBio!;
+  let scheduled: string[] = [];
+  try { scheduled = JSON.parse(bridge.listReminderNoteIds?.() || '[]') as string[]; } catch { scheduled = []; }
+  const desired = new Set<string>();
+  for (const n of list) if (isPendingFutureReminder(n)) desired.add(n.id);
+  for (const id of scheduled) if (!desired.has(id)) cancelNativeReminder(id);
+  for (const n of list) if (desired.has(n.id)) scheduleNativeReminder(n);
+}
+
+/**
+ * 登录后 / SSE 每次（重）连接时调用：拉取「我能访问的全部笔记」并对账本机提醒。
+ * 保证即使用户没打开笔记页，自有 + 被分享的未来提醒也会在本机调度（关应用也响）；
+ * 同时覆盖「离线期间收到新分享 / 提醒时间被所有者改动」后重连的补同步。
+ */
+export async function syncMyNativeReminders(): Promise<void> {
+  if (!nativeReminderSupported()) return;
+  try {
+    const list = await api<NoteItem[]>('/api/notes');
+    syncNativeReminders(list);
+  } catch { /* 网络 / 会话问题忽略，下次连接或进入笔记页再补 */ }
+}
+
 // 把一条通知事件转换成可读文案：模板占位符必须和通知中心列表用同一套变量，
 // 否则 {resource} / {count} / {permission} 会以字面量原样出现在系统通知里
 // （如「龙卷 在 {resource} 中新增了 1 条记录」）。t() 只替换传进来的变量，不做兜底。
@@ -141,6 +245,8 @@ export async function initPush() {
     es = new EventSource(`${apiUrl('/api/stream')}?ticket=${encodeURIComponent(ticket)}`);
     es.addEventListener('notification', (e) => onNotification((e as MessageEvent).data));
     es.addEventListener('reminder', (e) => onReminder((e as MessageEvent).data));
+    // 连接建立后对账一次本机提醒（含重连），补同步离线期间的分享 / 时间变更
+    es.onopen = () => { syncMyNativeReminders().catch(() => { /* noop */ }); };
     es.onerror = () => {
       try { es?.close(); } catch { /* noop */ }
       es = null;

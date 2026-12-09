@@ -531,7 +531,7 @@ onUnmounted(() => {
     <div class="page-head">
       <div><h1>{{ t('ledger.title') }}</h1><p>{{ t('ledger.subtitle') }}</p></div>
       <div class="page-actions">
-        <button class="btn" @click="openBookManager"><Icon name="book" /> {{ t('books.manage') }}</button>
+        <button class="btn manage-books-btn" @click="openBookManager"><Icon name="book" /> {{ t('books.manage') }}</button>
         <button class="btn" @click="reportOpen = true"><Icon name="barChart" /> {{ t('ledger.report') }}</button>
         <button class="btn primary" :disabled="!canWrite" @click="openCreate"><Icon name="plus" /> {{ t('ledger.add') }}</button>
       </div>
@@ -544,6 +544,7 @@ onUnmounted(() => {
           <b>{{ activeBook?.name || t('books.empty') }}</b>
           <span>{{ t('books.book') }} · {{ t('books.records', { n: activeBook?.recordCount ?? 0 }) }}<template v-if="activeBook?.isDefault"> · {{ t('books.default') }}</template></span>
         </div>
+        <button class="icon-btn book-gear" type="button" :title="t('books.manage')" :aria-label="t('books.manage')" @click="openBookManager"><Icon name="gear" :size="15" /></button>
       </div>
       <SelectMenu v-model="activeBookId" class="book-picker" :options="bookOptions" icon="book" :aria-label="t('books.book')" />
       <button class="btn sm book-share-btn" :disabled="!isOwner" :title="t('books.share')" @click="openShare('members')"><Icon name="share" /><span class="btn-label">{{ t('books.share') }}</span></button>

@@ -16,7 +16,7 @@ import { buildEpub, type EpubChapter } from '../../utils/epub';
 import TurndownService from 'turndown';
 import { sanitizeRich } from '../../utils/sanitize';
 import { encryptText, decryptText } from '../../utils/crypto';
-import { osNotifySupported, osNotifyGranted, osRequestNotify } from '../../push';
+import { osNotifySupported, osNotifyGranted, osRequestNotify, syncNativeReminders, scheduleNativeReminder } from '../../push';
 
 const typeIcon = (t: NoteType) => NOTE_TYPE_REGISTRY[t].icon;
 // 卡片/搜索用的纯文本：富文本剥离 HTML 标签，其余类型去 Markdown 符号
@@ -352,6 +352,7 @@ async function remindMeetingDue(n: NoteItem | null) {
   try {
     await api(`/api/notes/${n.id}`, { method: 'PUT', body: { ...n, reminderAt: iso, reminderDone: false } });
     n.reminderAt = iso;
+    scheduleNativeReminder(n);
     toast(t('notes.reminder.set'), 'info');
   } catch (e: any) { toast(e.message, 'error'); }
 }
@@ -442,7 +443,7 @@ async function archiveMonth(month: string) {
 
 async function load() {
   loading.value = true;
-  try { items.value = await api<NoteItem[]>('/api/notes'); }
+  try { items.value = await api<NoteItem[]>('/api/notes'); syncNativeReminders(items.value); }
   catch (e: any) { toast(e.message, 'error'); }
   loading.value = false;
 }
