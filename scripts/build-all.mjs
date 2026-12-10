@@ -130,9 +130,12 @@ function buildHarmony() {
   run('node', ['scripts/sync-harmony-web.mjs']);
   // 编 .app 应用包（assembleApp；assembleHap 只产出模块级 .hap）
   console.log(`\n> hvigorw assembleApp (cwd=${HARMONY_DIR})`);
-  const nodePath = process.env.PATH || '';
   const env = { ...process.env };
-  if (JAVA_HOME) env.PATH = `${path.join(JAVA_HOME, 'bin')}${path.delimiter}${nodePath}`;
+  // hvigor 的 PackageHap 阶段 spawn java 子进程，必须能在 PATH 找到 java.exe
+  const jdkBin = JAVA_HOME ? path.join(JAVA_HOME, 'bin') : '';
+  const pathKey = Object.keys(process.env).find(k => k.toLowerCase() === 'path');
+  const existingPath = pathKey ? env[pathKey] || '' : '';
+  if (jdkBin) env[pathKey || 'PATH'] = `${jdkBin}${path.delimiter}${existingPath}`;
   execFileSync('node', [hvigorw, 'assembleApp', '--mode', 'project', '-p', 'product=default', '--no-daemon'], {
     cwd: HARMONY_DIR, stdio: 'inherit', env,
     shell: false
