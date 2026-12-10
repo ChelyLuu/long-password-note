@@ -8,6 +8,8 @@
     "dialog:allow-open",
     "shell:allow-open",
     "notification:default",
+    "fs:allow-read",
+    "fs:allow-write",
     "core:window:allow-minimize",
     "core:window:allow-maximize",
     "core:window:allow-unmaximize",
@@ -19,5 +21,8 @@
     "core:window:allow-inner-size",
     "core:window:allow-center",
     "core:window:allow-show"
-  ]
+  ],
+  "scope": {
+    "fs": ["$TEMP/**", "$APPCONFIG/**"]
+  }
 }

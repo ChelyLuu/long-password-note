@@ -807,7 +807,7 @@ const rows: [string, string, string, string, string][] = [
   ['set.imported', '已导入 {n} 条记录', 'Imported {n} records', '已匯入 {n} 筆記錄', '{n} 件を読み込みました'],
   ['set.about', '关于', 'About', '關於', '情報'],
   ['set.aboutText', '龙密记是一套开源的私有化个人信息管理方案，一套界面覆盖 Windows、macOS、Linux、Android、HarmonyOS 与飞牛 NAS。', 'Long Password Note is a self-hosted personal information manager with one interface across Windows, macOS, Linux, Android, HarmonyOS and fnOS NAS.', '龍密記是一套開源的私有化個人資訊管理方案，一套介面涵蓋 Windows、macOS、Linux、Android、HarmonyOS 與飛牛 NAS。', '龍密記は Windows / macOS / Linux / Android / HarmonyOS / fnOS に対応するセルフホスト型個人情報管理アプリです。'],
-  ['set.openSource', '参考项目', 'References', '參考專案', '参考プロジェクト'],
+  ['set.openSource', '开源地址', 'GitHub', '開源位址', 'オープンソース'],
   ['set.updatedAt', '更新时间', 'Updated', '更新時間', '更新日時'],
   ['set.releaseNotes', '更新内容', 'What\'s new', '更新內容', '新機能'],
   ['set.releaseMore', '查看完整更新内容', 'View full release notes', '查看完整更新內容', '全文を表示'],

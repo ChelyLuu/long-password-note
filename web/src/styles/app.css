@@ -691,6 +691,33 @@ input[type='password']::-webkit-credentials-auto-fill-button { display: none; }
 .quick-btn:focus-visible { outline: none; border-color: var(--accent); background: rgb(var(--accent-rgb) / .07); }
 .quick-btn svg { width: 17px; height: 17px; color: var(--accent); flex: none; }
 .quick-btn span { font-size: 12.5px; font-weight: 620; }
+.github-repo-card {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  transition: .16s;
+}
+.github-repo-card:hover {
+  border-color: var(--accent);
+  background: rgb(var(--accent-rgb) / .07);
+  transform: translateY(-1px);
+}
+.github-repo-card .github-repo-icon {
+  width: 44px; height: 44px;
+  border-radius: 12px;
+  background: rgb(var(--accent-rgb) / .12);
+  display: flex; align-items: center; justify-content: center;
+  flex: none;
+}
+.github-repo-card .github-repo-icon svg { color: var(--accent); }
+.github-repo-card .github-repo-info {
+  flex: 1; min-width: 0;
+  font-size: 13px; line-height: 1.55;
+}
+.github-repo-card .github-repo-info b { display: block; font-weight: 630; }
+.github-repo-card > svg:last-child { width: 18px; height: 18px; flex: none; color: var(--text-2); }
 .callout { display: flex; gap: 11px; padding: 13px 15px; border-radius: 12px; background: rgb(var(--accent-rgb) / .07); border: 1px solid rgb(var(--accent-rgb) / .16); font-size: 12.3px; color: var(--text-2); line-height: 1.7; }
 .callout svg { width: 17px; height: 17px; color: var(--accent); flex: none; margin-top: 2px; }
 .callout.danger { background: rgb(var(--red-rgb) / .07); border-color: rgb(var(--red-rgb) / .18); }
@@ -1146,9 +1173,9 @@ input[type='password']::-webkit-credentials-auto-fill-button { display: none; }
   :is(.quick-popover, .popover.notif-popover) { background: var(--popover-bg) !important; }
 }
 /* 菜单已 Teleport 到 body：改 fixed 定位，位置由按钮 getBoundingClientRect 计算 */
-:is(.quick-popover-floating, .notif-popover-floating) { position: fixed; z-index: 90; }
+:is(.quick-popover-floating, .notif-popover-floating, .topbar-popover-floating) { position: fixed; z-index: 90; }
 @media (max-width: 900px) {
-  :is(.quick-popover-floating, .notif-popover-floating) {
+  :is(.quick-popover-floating, .notif-popover-floating, .topbar-popover-floating) {
     left: 12px !important; right: 12px !important; width: auto; min-width: 0; max-width: none;
     max-height: calc(100dvh - var(--topbar-h) - var(--bottom-nav-h) - 24px); overflow-y: auto;
   }

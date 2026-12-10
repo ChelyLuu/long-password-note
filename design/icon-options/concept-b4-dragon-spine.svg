@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="龙脊盾">
+  <defs>
+    <linearGradient id="g" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4338CA"/>
+      <stop offset=".48" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#DB2777"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 12 104 26v37c0 25-17 40-40 51-23-11-40-26-40-51V26z" fill="url(#g)" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+  <g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".94">
+    <path d="M36 76q14-22 28-34 14 12 28 34"/>
+    <path d="M43 88q10-16 21-26 11 10 21 26"/>
+    <path d="M50 99q7-11 14-18 7 7 14 18"/>
+  </g>
+  <circle cx="64" cy="91" r="5" fill="#fff"/>
+  <path d="M61.5 92.5h5l1.2 7.5h-7.4z" fill="#fff"/>
+</svg>

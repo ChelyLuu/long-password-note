@@ -10,10 +10,13 @@ import { notificationText, notificationIcon, notificationTone } from '../utils/n
 const showQuick = ref(false);
 const showUser = ref(false);
 const showNotifications = ref(false);
-// 快速新建菜单：Teleport 到 body，脱离 .topbar 的 backdrop-filter（Backdrop Root），
-// 否则菜单的 backdrop-filter 只能模糊到顶栏，无法模糊下方页面内容。
+// 快速新建菜单 / 通知菜单 / 用户菜单：全部 Teleport 到 body，
+// 脱离 .topbar 的 backdrop-filter（顶栏自身是 G1 玻璃），
+// 否则子元素的 backdrop-filter 只能模糊到父元素内部，无法穿透到顶栏下方的页面内容。
 const quickBtn = ref<HTMLElement | null>(null);
 const quickPos = ref({ top: 0, right: 0 });
+const userBtn = ref<HTMLElement | null>(null);
+const userPos = ref({ top: 0, right: 0 });
 function toggleQuick() {
   showUser.value = false;
   showNotifications.value = false;
@@ -46,6 +49,15 @@ function toggleNotifications() {
       const r = notifBtn.value.getBoundingClientRect();
       notifPos.value = { top: Math.round(r.bottom + 10), right: Math.round(window.innerWidth - r.right) };
     }
+  }
+}
+function toggleUser() {
+  showQuick.value = false;
+  showNotifications.value = false;
+  showUser.value = !showUser.value;
+  if (showUser.value && userBtn.value) {
+    const r = userBtn.value.getBoundingClientRect();
+    userPos.value = { top: Math.round(r.bottom + 10), right: Math.round(window.innerWidth - r.right) };
   }
 }
 const notifBtn = ref<HTMLElement | null>(null);
@@ -126,22 +138,24 @@ onUnmounted(() => document.removeEventListener('click', onDocClick));
     </div>
 
     <div style="position:relative" @click.stop>
-      <button class="top-avatar" @click="showUser = !showUser; showQuick = false; showNotifications = false">
+      <button ref="userBtn" class="top-avatar" @click="toggleUser">
         <Avatar :name="session.user?.displayName || '?'" :color="session.user?.avatarColor" :src="session.user?.avatar" />
       </button>
-      <div v-if="showUser" class="popover topbar-popover">
-        <div class="menu-profile">
-          <Avatar :name="session.user?.displayName || '?'" :color="session.user?.avatarColor" :src="session.user?.avatar" />
-          <div class="mp-text">
-            <b class="truncate">{{ session.user?.displayName }}</b>
-            <span class="truncate">{{ session.user?.email || session.user?.username }}</span>
+      <Teleport to="body">
+        <div v-if="showUser" class="popover topbar-popover topbar-popover-floating" :style="{ top: userPos.top + 'px', right: userPos.right + 'px' }" @click.stop>
+          <div class="menu-profile">
+            <Avatar :name="session.user?.displayName || '?'" :color="session.user?.avatarColor" :src="session.user?.avatar" />
+            <div class="mp-text">
+              <b class="truncate">{{ session.user?.displayName }}</b>
+              <span class="truncate">{{ session.user?.email || session.user?.username }}</span>
+            </div>
           </div>
+          <button class="menu-item" @click="showUser = false; go('user', 'profile')"><Icon name="user" />{{ t('nav.profile') }}</button>
+          <button class="menu-item" @click="showUser = false; go('user', 'settings')"><Icon name="settings" />{{ t('nav.settings') }}</button>
+          <div class="menu-sep" />
+          <button class="menu-item" style="color:var(--red)" @click="showUser = false; signOut()"><Icon name="logout" />{{ t('c.logout') }}</button>
         </div>
-        <button class="menu-item" @click="showUser = false; go('user', 'profile')"><Icon name="user" />{{ t('nav.profile') }}</button>
-        <button class="menu-item" @click="showUser = false; go('user', 'settings')"><Icon name="settings" />{{ t('nav.settings') }}</button>
-        <div class="menu-sep" />
-        <button class="menu-item" style="color:var(--red)" @click="showUser = false; signOut()"><Icon name="logout" />{{ t('c.logout') }}</button>
-      </div>
+      </Teleport>
     </div>
   </header>
 </template>

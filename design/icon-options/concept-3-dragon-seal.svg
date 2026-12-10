@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="龙印密钥">
+  <defs>
+    <linearGradient id="g" x1="16" y1="14" x2="112" y2="114" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#DB2777"/>
+    </linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="49" fill="none" stroke="url(#g)" stroke-width="8"/>
+  <path d="M34 46h58M74 31 56 66M52 56v33q0 9 9 9h16M84 62 68 92M88 40l9 9" fill="none" stroke="url(#g)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="64" cy="64" r="5" fill="url(#g)"/>
+</svg>

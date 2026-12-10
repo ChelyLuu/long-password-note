@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="盾牌波纹龙鳞龙字">
+  <defs>
+    <linearGradient id="g" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4338CA"/>
+      <stop offset=".48" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#DB2777"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 12 104 26v37c0 25-17 40-40 51-23-11-40-26-40-51V26z" fill="url(#g)" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M44 38H84M66 33L48 57M66 33v21q0 6 10 6M59 51L49 63M82 47l4 5" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M69 42q5 3 9 0M69 49q5 3 9 0M69 56q5 3 9 0" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".95"/>
+  <path d="M42 72q11-10 22 0t22 0M42 85q11-10 22 0t22 0" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/>
+  <circle cx="64" cy="99" r="4.5" fill="#fff"/>
+  <path d="M61.5 100h5l1.2 7h-7.4z" fill="#fff"/>
+</svg>

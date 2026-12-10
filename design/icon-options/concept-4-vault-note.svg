@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="密卷锁">
+  <defs>
+    <linearGradient id="g" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0EA5E9"/>
+      <stop offset="1" stop-color="#14B8A6"/>
+    </linearGradient>
+  </defs>
+  <path d="M34 18h42l22 22v66a6 6 0 0 1-6 6H34a6 6 0 0 1-6-6V24a6 6 0 0 1 6-6z" fill="none" stroke="url(#g)" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M76 18v22h22" fill="none" stroke="url(#g)" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M50 64V55a14 14 0 0 1 28 0v9" fill="none" stroke="url(#g)" stroke-width="6" stroke-linecap="round"/>
+  <rect x="46" y="64" width="36" height="30" rx="7" fill="url(#g)"/>
+  <circle cx="64" cy="75" r="4" fill="#fff"/>
+  <path d="M62 77h4l1 8h-6z" fill="#fff"/>
+</svg>

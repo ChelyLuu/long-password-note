@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="深紫金属明显收窄版">
+  <defs>
+    <path id="shield" d="M64 13C57 13 53 23 45 26C37 29 29 23 26 29C22 35 26 44 26 52V66C26 92 53 108 64 118C88 108 102 92 102 66V52C102 44 106 35 106 29C99 23 91 29 83 26C75 23 71 13 64 13Z"/>
+    <clipPath id="clip"><use href="#shield"/></clipPath>
+    <linearGradient id="body" x1="26" y1="12" x2="102" y2="118" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C4B5FD"/>
+      <stop offset=".5" stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#DB2777"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="28" y1="18" x2="68" y2="112" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="150%" height="150%">
+      <feDropShadow dx="4" dy="6" stdDeviation="4" flood-color="#3B0764" flood-opacity=".36"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)">
+    <use href="#shield" fill="url(#body)" stroke="#3B0764" stroke-width="9" stroke-linejoin="round"/>
+    <use href="#shield" transform="translate(64 64) scale(.9) translate(-64 -64)" fill="none" stroke="#F0ABFC" stroke-width="3" stroke-linejoin="round"/>
+    <use href="#shield" transform="translate(64 64) scale(.82) translate(-64 -64)" fill="none" stroke="#FBCFE8" stroke-width="1.2" stroke-linejoin="round" opacity=".8"/>
+  </g>
+  <g clip-path="url(#clip)">
+    <path d="M32 36C39 22 53 18 64 18C50 28 41 48 38 70C35 88 39 102 48 110C35 102 28 86 28 66V50C28 43 26 38 32 36Z" fill="url(#gloss)" opacity=".6"/>
+    <path d="M82 22C94 28 100 38 100 52V66C100 84 94 98 84 108C95 96 98 80 98 64V50C98 38 92 28 82 22Z" fill="#fff" opacity=".14"/>
+  </g>
+  <path d="M46 58q9-9 18 0t18 0M46 74q9-9 18 0t18 0" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/>
+  <circle cx="64" cy="93" r="4.5" fill="#fff"/>
+  <path d="M61.8 94.5h4.4l1.1 7.8h-6.6z" fill="#fff"/>
+</svg>

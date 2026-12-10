@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>龙密记图标方案（无圆角背景）</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, "Microsoft YaHei", sans-serif; }
+    body { margin: 0; padding: 32px; background: #f6f7fb; color: #172033; }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    .hint { margin: 0 0 24px; color: #667085; font-size: 13px; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 24px; }
+    .toolbar button { border: 1px solid #d0d5dd; background: #fff; color: #344054; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+    body.dark { background: #111827; color: #e5e7eb; }
+    body.dark .toolbar button { background: #1f2937; border-color: #374151; color: #e5e7eb; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+    .card { border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; padding: 18px; text-align: center; }
+    body.dark .card { background: #1f2937; border-color: #374151; }
+    .stage {
+      height: 180px; display: grid; place-items: center; border-radius: 10px;
+      background-color: #fff;
+      background-image: linear-gradient(45deg, #eef0f5 25%, transparent 25%), linear-gradient(-45deg, #eef0f5 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #eef0f5 75%), linear-gradient(-45deg, transparent 75%, #eef0f5 75%);
+      background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+    body.dark .stage { background-color: #0b1220; background-image: linear-gradient(45deg, #162033 25%, transparent 25%), linear-gradient(-45deg, #162033 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #162033 75%), linear-gradient(-45deg, transparent 75%, #162033 75%); }
+    .stage img { width: 136px; height: 136px; object-fit: contain; }
+    .section-title { margin: 30px 0 10px; font-size: 18px; }
+    .name { margin-top: 12px; font-weight: 700; }
+    .desc { margin-top: 4px; font-size: 12px; color: #667085; line-height: 1.5; }
+    body.dark .desc { color: #9ca3af; }
+  </style>
+</head>
+<body>
+  <h1>龙密记图标方案 · 无圆角背景</h1>
+  <p class="hint">所有方案均为透明背景；棋盘格用于显示透明区域。可切换深色背景查看在深色桌面上的效果。</p>
+  <div class="toolbar">
+    <button onclick="document.body.classList.toggle('dark')">切换深色 / 浅色背景</button>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="stage"><img src="option-1-ai-clean.png" alt="方案 A"></div><div class="name">A · AI 立体盾牌钥匙</div><div class="desc">紫粉渐变，投影与金属质感，辨识度高</div></div>
+    <div class="card"><div class="stage"><img src="concept-2-shield-wave.svg" alt="方案 B"></div><div class="name">B · 盾牌波纹（矢量）</div><div class="desc">延续现有品牌符号，线条干净，适合多尺寸</div></div>
+    <div class="card"><div class="stage"><img src="concept-3-dragon-seal.svg" alt="方案 C"></div><div class="name">C · 龙印密钥</div><div class="desc">龙形笔画与圆印结合，突出“龙密记”名称</div></div>
+    <div class="card"><div class="stage"><img src="concept-4-vault-note.svg" alt="方案 D"></div><div class="name">D · 密卷锁</div><div class="desc">笔记 + 锁，强调“密码笔记”的产品属性</div></div>
+    <div class="card"><div class="stage"><img src="concept-5-twin-keys.svg" alt="方案 E"></div><div class="name">E · 双钥互联</div><div class="desc">两把钥匙交叠，体现分享与多端同步</div></div>
+    <div class="card"><div class="stage"><img src="concept-6-dragon-loop.svg" alt="方案 F"></div><div class="name">F · 双龙环</div><div class="desc">暖色双龙环绕钥匙孔，更偏传统吉祥风格</div></div>
+  </div>
+
+  <h2 class="section-title">B 方案衍生 · 盾牌 + 龙鳞</h2>
+  <p class="hint">以下均保留盾牌轮廓与钥匙孔，把原来的两道波纹改为龙鳞纹理；全部透明背景、无圆角底板。</p>
+  <div class="grid">
+    <div class="card"><div class="stage"><img src="concept-b1-dragon-scale-classic.svg" alt="方案 B1"></div><div class="name">B1 · 经典龙鳞</div><div class="desc">紫粉渐变，四排交错龙鳞，最接近原 B 方案气质</div></div>
+    <div class="card"><div class="stage"><img src="concept-b2-dragon-scale-dense.svg" alt="方案 B2"></div><div class="name">B2 · 满铺龙鳞</div><div class="desc">细密鳞纹铺满盾面，质感更强，小尺寸下更有纹理感</div></div>
+    <div class="card"><div class="stage"><img src="concept-b3-single-scale.svg" alt="方案 B3"></div><div class="name">B3 · 单鳞密钥</div><div class="desc">一枚大龙鳞包裹钥匙孔，极简、辨识度高</div></div>
+    <div class="card"><div class="stage"><img src="concept-b4-dragon-spine.svg" alt="方案 B4"></div><div class="name">B4 · 龙脊盾</div><div class="desc">鳞片叠成向上收束的龙脊线，更有向心力</div></div>
+    <div class="card"><div class="stage"><img src="concept-b5-gold-scale.svg" alt="方案 B5"></div><div class="name">B5 · 金鳞盾</div><div class="desc">金橙红渐变，传统“金鳞”意象，更醒目</div></div>
+    <div class="card"><div class="stage"><img src="concept-b6-teal-scale.svg" alt="方案 B6"></div><div class="name">B6 · 青鳞盾</div><div class="desc">青蓝渐变 + 满铺鳞纹，更现代、更清爽</div></div>
+  </div>
+
+  <h2 class="section-title">B 方案衍生 · 盾牌 + 简龙</h2>
+  <p class="hint">以下保留盾牌轮廓，把原来的两道波纹改为一条简洁的龙；全部透明背景、无圆角底板。</p>
+  <div class="grid">
+    <div class="card"><div class="stage"><img src="concept-c1-dragon-guard.svg" alt="方案 C1"></div><div class="name">C1 · 盘龙护钥</div><div class="desc">一条盘曲简龙守护下方钥匙孔，线条最少、最耐缩</div></div>
+    <div class="card"><div class="stage"><img src="concept-c2-dragon-head.svg" alt="方案 C2"></div><div class="name">C2 · 龙首衔钥</div><div class="desc">简化龙首在上、钥匙孔在下，形态最直观</div></div>
+    <div class="card"><div class="stage"><img src="concept-c3-dragon-orbit.svg" alt="方案 C3"></div><div class="name">C3 · 游龙绕珠</div><div class="desc">龙身环绕钥匙孔，动静感更强</div></div>
+    <div class="card"><div class="stage"><img src="concept-c4-dragon-key.svg" alt="方案 C4"></div><div class="name">C4 · 龙形钥匙</div><div class="desc">龙首化作钥匙柄，龙身即钥匙杆，最巧妙</div></div>
+    <div class="card"><div class="stage"><img src="concept-c5-gold-dragon.svg" alt="方案 C5"></div><div class="name">C5 · 金龙护钥</div><div class="desc">金橙红渐变，传统金龙意象，更醒目</div></div>
+    <div class="card"><div class="stage"><img src="concept-c6-teal-dragon.svg" alt="方案 C6"></div><div class="name">C6 · 青龙钥匙</div><div class="desc">青蓝渐变 + 龙形钥匙，现代且清爽</div></div>
+  </div>
+
+  <h2 class="section-title">B 方案衍生 · 盾牌波纹 + 变形「龙」字</h2>
+  <p class="hint">以下保留盾牌与两道波纹，在波纹上方加入变形的「龙」字；全部透明背景、无圆角底板。</p>
+  <div class="grid">
+    <div class="card"><div class="stage"><img src="concept-d1-seal-long.svg" alt="方案 D1"></div><div class="name">D1 · 篆意龙字</div><div class="desc">笔画圆润、结构最规整，最接近原 B 方案气质</div></div>
+    <div class="card"><div class="stage"><img src="concept-d2-horn-long.svg" alt="方案 D2"></div><div class="name">D2 · 龙角龙字</div><div class="desc">顶部横画上扬成龙角，字形辨识度与龙意象兼顾</div></div>
+    <div class="card"><div class="stage"><img src="concept-d3-scale-long.svg" alt="方案 D3"></div><div class="name">D3 · 龙鳞龙字</div><div class="desc">竖画内嵌三片龙鳞，细节更丰富但小尺寸仍清楚</div></div>
+    <div class="card"><div class="stage"><img src="concept-d4-minimal-long.svg" alt="方案 D4"></div><div class="name">D4 · 极简龙字</div><div class="desc">更细的单线笔画，现代干净，适合小尺寸应用图标</div></div>
+    <div class="card"><div class="stage"><img src="concept-d5-gold-long.svg" alt="方案 D5"></div><div class="name">D5 · 金龙字</div><div class="desc">金橙红渐变 + 龙角笔画，传统醒目、辨识度高</div></div>
+    <div class="card"><div class="stage"><img src="concept-d6-teal-long.svg" alt="方案 D6"></div><div class="name">D6 · 青龙字</div><div class="desc">青蓝渐变 + 极简龙字，现代清爽、偏科技感</div></div>
+  </div>
+
+  <h2 class="section-title">A 外形 + B 内部 · 整合方案</h2>
+  <p class="hint">采用方案 A 的曲面盾牌轮廓、厚重描边与立体光影，内部保留方案 B 的两道波纹和钥匙孔；全部透明背景、无圆角底板。</p>
+  <div class="grid">
+    <div class="card"><div class="stage"><img src="concept-e1-a-outline-b-inner.svg" alt="方案 E1"></div><div class="name">E1 · 原色融合</div><div class="desc">A 的紫粉立体盾牌 + B 原样内纹，最稳妥的整合</div></div>
+    <div class="card"><div class="stage"><img src="concept-e2-deep-metal.svg" alt="方案 E2"></div><div class="name">E2 · 深紫金属</div><div class="desc">深紫金属边框与高光，白色内纹反差更强</div></div>
+    <div class="card"><div class="stage"><img src="concept-e3-outlined-inner.svg" alt="方案 E3"></div><div class="name">E3 · 描边内纹</div><div class="desc">波纹和钥匙孔加同色描边，与 A 的深色轮廓更统一</div></div>
+    <div class="card"><div class="stage"><img src="concept-e4-bold-inner.svg" alt="方案 E4"></div><div class="name">E4 · 加粗内纹</div><div class="desc">波纹加粗、钥匙孔放大，小尺寸识别更稳</div></div>
+    <div class="card"><div class="stage"><img src="concept-e5-gold-rim.svg" alt="方案 E5"></div><div class="name">E5 · 金边暖芯</div><div class="desc">金色边框 + 暖粉内芯，更显质感与尊贵</div></div>
+    <div class="card"><div class="stage"><img src="concept-e6-teal-tech.svg" alt="方案 E6"></div><div class="name">E6 · 青蓝科技</div><div class="desc">青蓝渐变 + 立体边框，现代清爽、偏科技感</div></div>
+  </div>
+
+  <h2 class="section-title">B 方案衍生 · 弧形顶部</h2>
+  <p class="hint">以下保留 B 的紫粉渐变、白色描边、两道波纹和钥匙孔，只把顶部尖角改为不同弧形；全部透明背景、无圆角底板。</p>
+  <div class="grid">
+    <div class="card"><div class="stage"><img src="concept-g1-shallow-arc.svg" alt="方案 G1"></div><div class="name">G1 · 浅弧顶</div><div class="desc">顶部改为平缓外凸弧线，过渡自然、最耐看</div></div>
+    <div class="card"><div class="stage"><img src="concept-g2-deep-arc.svg" alt="方案 G2"></div><div class="name">G2 · 深弧顶</div><div class="desc">弧线更饱满，盾牌更圆润醒目</div></div>
+    <div class="card"><div class="stage"><img src="concept-g3-concave-arc.svg" alt="方案 G3"></div><div class="name">G3 · 内凹弧顶</div><div class="desc">顶部向下微凹，形成独特的“碗口”轮廓</div></div>
+    <div class="card"><div class="stage"><img src="concept-g4-double-arc.svg" alt="方案 G4"></div><div class="name">G4 · 双弧顶</div><div class="desc">两段小弧构成轻微双峰，装饰感更强</div></div>
+    <div class="card"><div class="stage"><img src="concept-g5-semicircle-arc.svg" alt="方案 G5"></div><div class="name">G5 · 半圆顶</div><div class="desc">接近半圆的规整弧顶，庄重对称</div></div>
+    <div class="card"><div class="stage"><img src="concept-g6-offset-arc.svg" alt="方案 G6"></div><div class="name">G6 · 偏弧顶</div><div class="desc">弧顶略偏左，打破完全对称，更灵动</div></div>
+  </div>
+
+  <h2 class="section-title">E2 细化 · 收窄与金属细节调整</h2>
+  <p class="hint">以 E2 深紫金属为基础，分别做不同幅度的收窄，并同步调整描边、投影、高光与内纹比例；原 E2 保留在上方供对比。</p>
+  <div class="grid">
+    <div class="card"><div class="stage"><img src="concept-e2a-narrow-soft.svg" alt="方案 E2a"></div><div class="name">E2a · 微收窄柔和</div><div class="desc">宽度收约 12%，描边与投影同步减薄，整体更轻巧</div></div>
+    <div class="card"><div class="stage"><img src="concept-e2b-narrow-metal.svg" alt="方案 E2b"></div><div class="name">E2b · 明显收窄金属</div><div class="desc">宽度收约 20%，增加内层细描边，金属层次更强</div></div>
+    <div class="card"><div class="stage"><img src="concept-e2c-narrow-refined.svg" alt="方案 E2c"></div><div class="name">E2c · 窄身精修</div><div class="desc">宽度收约 28%，顶缘加高光、内纹缩比，最精致耐缩</div></div>
+  </div>
+
+  <h2 class="section-title">B 方案 · 细节优化</h2>
+  <p class="hint">保留 B 的尖顶盾牌、紫粉渐变、两道波纹和钥匙孔，只优化比例、线条与细节表现；原 B 保留在上方供对比。</p>
+  <div class="grid">
+    <div class="card"><div class="stage"><img src="concept-b-opt1-proportion.svg" alt="方案 B-opt1"></div><div class="name">B-opt1 · 比例精修</div><div class="desc">统一描边与波纹间距，微调钥匙孔，最干净的原味升级</div></div>
+    <div class="card"><div class="stage"><img src="concept-b-opt2-soft-depth.svg" alt="方案 B-opt2"></div><div class="name">B-opt2 · 微立体</div><div class="desc">加轻微投影、内高光和柔光，保留扁平感但更有层次</div></div>
+    <div class="card"><div class="stage"><img src="concept-b-opt3-small-size.svg" alt="方案 B-opt3"></div><div class="name">B-opt3 · 小尺寸强化</div><div class="desc">加粗描边、波纹和钥匙孔，16–32px 下更清楚</div></div>
+    <div class="card"><div class="stage"><img src="concept-b-opt4-contrast-edge.svg" alt="方案 B-opt4"></div><div class="name">B-opt4 · 边界增强</div><div class="desc">白色描边外加深色轮廓，浅色背景也不糊边</div></div>
+  </div>
+</body>
+</html>

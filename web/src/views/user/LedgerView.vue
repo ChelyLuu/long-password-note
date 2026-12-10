@@ -282,6 +282,35 @@ const avgDaily = computed(() => {
     .map((i) => (i.date || '').slice(0, 10))).size || 1;
   return summary.value.expense / days;
 });
+// 环比 helper：根据本月值 / 上月值 / 指标性质（正向=增加是好事，反向=减少是好事）
+// 返回 { trend, down, title }，供 StatCard 直接消费
+type TrendKind = 'positive' | 'negative'; // positive=增好事（收入/结余） negative=减好事（支出/日均支出）
+function makeTrend(cur: number, prev: number, kind: TrendKind, unit: string = '%') {
+  if (prev == null || prev === 0) {
+    // 上月为 0：本月有值 → 显示「▲ 新增」；本月也是 0 → 不显示
+    if (!cur) return null;
+    const up = kind === 'positive';
+    return { trend: up ? '▲ 新增' : '▲ 新增', down: !up, title: `上月为 0，本月 ${money(cur)}` };
+  }
+  const diff = cur - prev;
+  const pct = (diff / Math.abs(prev)) * 100;
+  const arrow = diff >= 0 ? '▲' : '▼';
+  const sign = diff >= 0 ? '+' : '';
+  let trend: string;
+  if (unit === '%') {
+    trend = `${arrow} ${sign}${pct.toFixed(1)}%`;
+  } else {
+    trend = `${arrow} ${sign}${money(diff)}`;
+  }
+  // 语义：正向指标 → 上升是好事（不带 down）；反向指标 → 下降是好事
+  const good = (kind === 'positive' && diff >= 0) || (kind === 'negative' && diff <= 0);
+  const verb = diff >= 0 ? '增加' : '减少';
+  return { trend, down: !good, title: `较上月${verb} ${pct.toFixed(1)}%（上月 ${money(prev)}）` };
+}
+const trendIncome = computed(() => makeTrend(summary.value.income || 0, summary.value.prevIncome || 0, 'positive'));
+const trendExpense = computed(() => makeTrend(summary.value.expense || 0, summary.value.prevExpense || 0, 'negative'));
+const trendBalance = computed(() => makeTrend(summary.value.balance || 0, summary.value.prevBalance || 0, 'positive'));
+const trendAvgDaily = computed(() => makeTrend(avgDaily.value, summary.value.prevAvgDailyExpense || 0, 'negative'));
 
 async function loadBooks() {
   books.value = await api<BookItem[]>('/api/books');
@@ -577,10 +606,14 @@ onUnmounted(() => {
     </div>
 
     <div v-if="showStats" class="grid g4 overview-stats">
-      <StatCard icon="trendingUp" tone="green" :label="t('ledger.totalIncome')" :value="money(summary.income)" :loading="loading" />
-      <StatCard icon="trendingDown" tone="red" :label="t('ledger.totalExpense')" :value="money(summary.expense)" :loading="loading" />
-      <StatCard icon="wallet" :label="t('c.balance')" :value="money(summary.balance)" :hint="`${summary.count} ${t('ledger.recordCount')}`" primary :loading="loading" />
-      <StatCard icon="pie" tone="amber" :label="t('ledger.avgDaily')" :value="money(avgDaily)" :hint="`${t('ledger.topCategory')}: ${topCategory}`" :loading="loading" />
+      <StatCard icon="trendingUp" tone="green" :label="t('ledger.totalIncome')" :value="money(summary.income)" :loading="loading"
+        :trend="trendIncome?.trend" :down="trendIncome?.down" :trend-title="trendIncome?.title" />
+      <StatCard icon="trendingDown" tone="red" :label="t('ledger.totalExpense')" :value="money(summary.expense)" :loading="loading"
+        :trend="trendExpense?.trend" :down="trendExpense?.down" :trend-title="trendExpense?.title" />
+      <StatCard icon="wallet" :label="t('c.balance')" :value="money(summary.balance)" :hint="`${summary.count} ${t('ledger.recordCount')}`" primary :loading="loading"
+        :trend="trendBalance?.trend" :down="trendBalance?.down" :trend-title="trendBalance?.title" />
+      <StatCard icon="pie" tone="amber" :label="t('ledger.avgDaily')" :value="money(avgDaily)" :hint="`${t('ledger.topCategory')}: ${topCategory}`" :loading="loading"
+        :trend="trendAvgDaily?.trend" :down="trendAvgDaily?.down" :trend-title="trendAvgDaily?.title" />
     </div>
 
 

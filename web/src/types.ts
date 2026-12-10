@@ -54,7 +54,7 @@ export interface MfaSetup {
   uri?: string;
 }
 export interface Meta {
-  app: string; version: string; siteName: string; siteHeadline: string; siteSubtitle: string;
+  app: string; version: string; serverVersion?: string; siteName: string; siteHeadline: string; siteSubtitle: string;
   defaultLang: string; defaultTheme: string; defaultAccent: string;
   allowRegistration: boolean; maintenance: boolean; sessionMinutes: number;
   minPasswordLength: number; demo: Record<string, string>; escrowEnabled?: boolean; mfaRequired?: boolean;

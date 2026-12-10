@@ -1,0 +1,15 @@
+{
+  "_说明": "每次发版时手动更新 version / notes / pub_date，其余字段由 scripts/build-release-json.mjs 自动填充。",
+  "_格式": "手动维护即可，也可直接删除整个文件让脚本从零生成。",
+  "version": "1.3.7",
+  "notes": "- 备忘提醒随笔记/账簿分享接收方同步\n- 分享接收方同意/拒绝待确认机制\n- 修复 Rust 项目未导入 isOnline 导致提醒扫描静默失效的潜伏 bug\n- 修复用户头像菜单在顶栏玻璃效果下的毛玻璃失效\n- 新增记账页统计卡环比（收入/支出/结余/日均支出较上月）\n- 分离客户端版本号与服务器版本号\n- 关于卡片移除参考项目板块，改为项目 GitHub 地址\n- Windows 客户端内置在线升级（本文件即升级 manifest）",
+  "pub_date": "2026-12-10",
+  "min_app_version": "1.3.0",
+  "downloads": {
+    "windows-x64-setup": "https://github.com/ChelyLuu/long-password-note/releases/download/v1.3.7/LongPasswordNote_1.3.7_x64-setup.exe",
+    "windows-x64-msi": "https://github.com/ChelyLuu/long-password-note/releases/download/v1.3.7/LongPasswordNote_1.3.7_x64.msi",
+    "portable": "https://github.com/ChelyLuu/long-password-note/releases/download/v1.3.7/long-password-note.exe",
+    "harmony-app": "",
+    "fnos-fpk": "https://github.com/ChelyLuu/long-password-note/releases/download/v1.3.7/long-password-note-1.3.7.fpk"
+  }
+}

@@ -10,6 +10,8 @@ import { api, getServerUrl, setServerUrl, saveBlob, isServerPinned, normalizeSer
 import { fileToBase64 } from '../../utils/format';
 import { ICON_OPTIONS, LEDGER_ICON_OPTIONS } from '../../utils/ledgerIcons';
 import { bioStatus, enrollBio, revokeBio, isBioSupported, isHarmonyBio, bioErrorText, listBioBindings, forgetBioBinding } from '../../desktopBio';
+import { isTauri, checkUpdate, downloadAndInstall } from '../../updater';
+import type { UpdateInfo } from '../../updater';
 import type { LabelItem, SelectOption } from '../../types';
 
 // 当前版本的发行元数据（由构建期注入；带兜底）
@@ -130,13 +132,71 @@ async function importData(e: Event) {
   } catch (err: any) { toast(err.message || t('c.error'), 'error'); }
   if (importEl.value) importEl.value.value = '';
 }
-const references = [
-  { name: 'Vaultwarden', desc: 'Bitwarden 兼容的轻量密码服务器', url: 'https://github.com/dani-garcia/vaultwarden' },
-  { name: 'Bitwarden', desc: '端到端加密密码管理参考实现', url: 'https://github.com/bitwarden/clients' },
-  { name: 'AppFlowy', desc: '跨平台笔记与工作区设计参考', url: 'https://github.com/AppFlowy-IO/AppFlowy' },
-  { name: 'Firefly III', desc: '自托管记账与分类体系参考', url: 'https://github.com/firefly-iii/firefly-iii' },
-  { name: 'fnOS Developer', desc: '飞牛 .fpk 应用打包规范', url: 'https://developer.fnnas.com/docs/guide/' }
-];
+// 本项目 GitHub 开源仓库地址（单一真源，UI 中引用）
+const PROJECT_REPO = {
+  name: '龙密记 · Long Password Note',
+  url: 'https://github.com/ChelyLuu/long-password-note',
+  desc: '密码 · 笔记 · 记账，一处安心收纳'
+};
+
+// === 在线升级（仅 Tauri 桌面端生效，浏览器预览/Harmony/H5 静默跳过）===
+const isDesktop = isTauri();
+const updateState = ref<'idle' | 'checking' | 'up-to-date' | 'available' | 'downloading' | 'done' | 'error'>('idle');
+const updateInfo = ref<UpdateInfo | null>(null);
+const updateErr = ref<string>('');
+const updateProgress = ref<{ pct: number; bytes: number; total: number }>({ pct: 0, bytes: 0, total: 0 });
+const showUpdateModal = ref(false);
+
+async function doCheckUpdate() {
+  updateState.value = 'checking'; updateErr.value = '';
+  try {
+    const info = await checkUpdate();
+    updateInfo.value = info;
+    if (!info.isNewer) {
+      updateState.value = 'up-to-date';
+    } else {
+      updateState.value = 'available';
+      showUpdateModal.value = true;
+    }
+  } catch (e) {
+    updateErr.value = (e as Error).message;
+    updateState.value = 'error';
+  }
+}
+
+async function doInstallUpdate() {
+  if (!updateInfo.value) return;
+  updateState.value = 'downloading';
+  updateProgress.value = { pct: 0, bytes: 0, total: 0 };
+  try {
+    await downloadAndInstall(updateInfo.value, (pct, bytes, total) => {
+      updateProgress.value = { pct, bytes, total };
+    });
+    updateState.value = 'done';
+    toast('已调起安装器');
+  } catch (e) {
+    updateErr.value = (e as Error).message;
+    updateState.value = 'error';
+  }
+}
+
+function formatBytes(n: number): string {
+  if (!n) return '0 B';
+  const u = ['B', 'KB', 'MB', 'GB'];
+  let i = 0, v = n;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return `${v.toFixed(v >= 10 ? 0 : 1)} ${u[i]}`;
+}
+
+// 启动 60s 后后台静默检查一次（桌面端才跑）
+onMounted(() => {
+  if (isDesktop) {
+    setTimeout(() => {
+      doCheckUpdate().catch(() => { /* 后台失败静默 */ });
+    }, 60_000);
+  }
+});
+
 
 const labels = ref<{ folders: LabelItem[]; accounts: LabelItem[]; catExpense: LabelItem[]; catIncome: LabelItem[] }>({ folders: [], accounts: [], catExpense: [], catIncome: [] });
 // 顶部统计卡：整体开关，默认开（兼容旧版 4 个独立开关的数据）
@@ -339,7 +399,7 @@ onMounted(async () => {
       </div>
 
       <div class="card">
-        <div class="card-head"><h3><Icon name="info" :size="16" style="vertical-align:-3px;margin-right:7px" />{{ t('set.about') }}</h3><span class="badge accent">v{{ session.meta?.version || '1.3.6' }}</span></div>
+        <div class="card-head"><h3><Icon name="info" :size="16" style="vertical-align:-3px;margin-right:7px" />{{ t('set.about') }}</h3><span class="badge accent">v{{ session.meta?.version || '1.3.7' }}</span></div>
         <div class="card-body">
           <p class="muted fs-13 mb-16">{{ t('set.aboutText') }}</p>
           <div class="release-block" v-if="changelogItems.length || updatedAtText">
@@ -350,12 +410,29 @@ onMounted(async () => {
             </ul>
             <button v-if="changelogItems.length > PREVIEW_LIMIT" class="btn sm mt-8" @click="showReleaseModal = true">{{ t('set.releaseMore') }}</button>
           </div>
-          <div class="section-title mt-16">{{ t('set.openSource') }}</div>
-          <div class="grid g3">
-            <a v-for="r in references" :key="r.name" :href="r.url" target="_blank" rel="noopener noreferrer" class="quick-btn" style="text-decoration:none;color:inherit">
-              <Icon name="github" /><span style="min-width:0"><b style="display:block">{{ r.name }}</b><small class="dim truncate" style="display:block;font-size:10.5px">{{ r.desc }}</small></span>
-            </a>
+          <div v-if="isDesktop" class="update-row mt-16">
+            <button class="btn" :disabled="updateState==='checking' || updateState==='downloading' || updateState==='done'" @click="doCheckUpdate">
+              <Icon name="refresh" />
+              <span v-if="updateState==='idle' || updateState==='error' || updateState==='up-to-date'">检查更新</span>
+              <span v-else-if="updateState==='checking'">检查中…</span>
+              <span v-else-if="updateState==='up-to-date'">已是最新</span>
+              <span v-else-if="updateState==='available'">发现新版本</span>
+              <span v-else-if="updateState==='downloading'">下载中 {{ updateProgress.pct }}%</span>
+              <span v-else-if="updateState==='done'">安装器已调起</span>
+            </button>
+            <span v-if="updateState==='error'" class="dim fs-12" style="margin-left:10px">更新失败：{{ updateErr }}</span>
           </div>
+          <div class="section-title mt-16">{{ t('set.openSource') }}</div>
+          <a :href="PROJECT_REPO.url" target="_blank" rel="noopener noreferrer"
+             class="github-repo-card" style="text-decoration:none;color:inherit">
+            <div class="github-repo-icon"><Icon name="github" :size="26" /></div>
+            <div class="github-repo-info">
+              <b>{{ PROJECT_REPO.name }}</b>
+              <small class="dim truncate" style="display:block">{{ PROJECT_REPO.url }}</small>
+              <small class="dim truncate" style="display:block;font-size:11px">{{ PROJECT_REPO.desc }}</small>
+            </div>
+            <Icon name="external" class="dim" />
+          </a>
         </div>
       </div>
     </div>
@@ -367,5 +444,33 @@ onMounted(async () => {
     <ul class="release-list full">
       <li v-for="(item, i) in changelogItems" :key="i">{{ item }}</li>
     </ul>
+  </Modal>
+
+  <Modal :open="showUpdateModal" title="发现新版本" @close="showUpdateModal=false">
+    <div v-if="updateInfo" style="font-size:13px;line-height:1.8">
+      <div class="kv"><span>当前版本</span><b class="mono">v{{ updateInfo.current }}</b></div>
+      <div class="kv"><span>最新版本</span><b class="mono accent">v{{ updateInfo.latest }}</b></div>
+      <div class="kv mb-12"><span>发布日期</span><b class="mono">{{ updateInfo.manifest.pub_date }}</b></div>
+      <div class="section-title">{{ t('set.releaseNotes') }}</div>
+      <pre style="white-space:pre-wrap;font-family:inherit;font-size:12.5px;color:var(--text-2);line-height:1.8;border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin:8px 0 16px">{{ updateInfo.manifest.notes }}</pre>
+      <div v-if="updateInfo.isForced" class="callout danger mb-12"><Icon name="alert" /><span>当前版本低于最低支持版本，建议尽快升级</span></div>
+      <div v-if="updateState==='downloading'">
+        <div class="progress-bar" style="height:10px;border-radius:6px;background:rgb(var(--accent-rgb)/.12);overflow:hidden;margin-bottom:8px">
+          <div class="progress-fill" :style="{ width: updateProgress.pct + '%', height: '100%', background: 'var(--accent)', transition: 'width .2s' }" />
+        </div>
+        <div class="dim fs-12" style="text-align:right">
+          {{ formatBytes(updateProgress.bytes) }} / {{ updateProgress.total ? formatBytes(updateProgress.total) : '…' }}
+          （{{ updateProgress.pct }}%）
+        </div>
+      </div>
+      <div v-if="updateState==='error'" class="callout danger"><Icon name="alert" /><span>{{ updateErr }}</span></div>
+      <div v-if="updateState==='done'" class="callout" style="background:rgb(var(--green-rgb)/.08);border-color:rgb(var(--green-rgb)/.2)"><Icon name="checkCircle" style="color:var(--green)" /><span>已调起安装器，如安装器未自动弹出请检查任务栏</span></div>
+      <div class="row mt-16" style="gap:8px;justify-content:flex-end">
+        <button class="btn ghost" @click="showUpdateModal=false">关闭</button>
+        <button v-if="updateState==='available' || updateState==='error'" class="btn accent" @click="doInstallUpdate">
+          <Icon name="download" /> 下载并安装
+        </button>
+      </div>
+    </div>
   </Modal>
 </template>

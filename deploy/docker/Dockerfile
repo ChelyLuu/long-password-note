@@ -18,7 +18,7 @@ FROM ${NODE_IMAGE}
 LABEL org.opencontainers.image.title="Long Password Note" \
       org.opencontainers.image.description="Self-hosted passwords, notes and ledger in one unified interface" \
       org.opencontainers.image.source="https://github.com/" \
-      org.opencontainers.image.version="1.3.6"
+      org.opencontainers.image.version="1.3.7"
 
 WORKDIR /app
 ENV NODE_ENV=production \
@@ -32,10 +32,14 @@ ENV NODE_ENV=production \
 COPY server ./server
 COPY --from=build /build/web/dist ./web/dist
 
-RUN addgroup -S aegis && adduser -S aegis -G aegis \
-    && mkdir -p /app/data && chown -R aegis:aegis /app/data
+# 以 root 运行。/app/data 常以命名卷或宿主机 bind mount 方式挂载，
+# 其属主由挂载方决定（命名卷默认为 root，bind mount 则是宿主机目录所有者）。
+# 以非 root 用户（如 aegis:1000:1000）运行时，若挂载方属主不是 1000:1000，
+# 容器内会立即报 EACCES on /app/data/secret.key。
+# 在 1Panel / NAS 场景下几乎无法控制宿主机目录的属主，故默认以 root 运行。
+# 若在纯 Docker 场景下仍想降权，可在 compose 里显式写 user: "1000:1000"，
+# 并提前把挂载目录 chown 为 1000:1000。
 
-USER aegis
 EXPOSE 8787
 VOLUME ["/app/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

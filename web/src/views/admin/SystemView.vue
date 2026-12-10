@@ -347,7 +347,8 @@ onMounted(load);
         <div class="card mt-16">
           <div class="card-head"><h3><Icon name="server" :size="16" style="vertical-align:-3px;margin-right:7px" />{{ t('ov.health') }}</h3></div>
           <div class="card-body">
-            <div class="kv"><span>{{ t('app.version') }}</span><b class="mono">{{ session.meta?.version }}</b></div>
+            <div class="kv"><span>Client {{ t('app.version') }}</span><b class="mono">{{ session.meta?.version }}</b></div>
+            <div class="kv"><span>Server {{ t('app.version') }}</span><b class="mono">{{ session.meta?.serverVersion || '—' }}</b></div>
             <div class="kv"><span>Client</span><b class="mono">{{ clientUA }}</b></div>
             <div class="kv"><span>{{ t('sy.policyHint') }}</span></div>
           </div>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="金龙护钥">
+  <defs>
+    <linearGradient id="g" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F59E0B"/>
+      <stop offset=".5" stop-color="#F97316"/>
+      <stop offset="1" stop-color="#EF4444"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 12 104 26v37c0 25-17 40-40 51-23-11-40-26-40-51V26z" fill="url(#g)" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+  <g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".96">
+    <path d="M40 70c-8-10 2-22 14-18 9 3 12 13 22 10 9-3 12-12 8-19"/>
+    <path d="M40 70c2 8 10 12 18 9"/>
+    <path d="M84 43l10 4-8 6M84 43l-3-8M88 47l8-2"/>
+  </g>
+  <circle cx="86" cy="47" r="1.8" fill="#fff"/>
+  <circle cx="64" cy="90" r="5.5" fill="#fff"/>
+  <path d="M61.4 91.5h5.2l1.3 8.5h-7.8z" fill="#fff"/>
+</svg>

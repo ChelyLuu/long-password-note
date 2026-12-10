@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="双钥互联">
+  <defs>
+    <linearGradient id="g" x1="18" y1="18" x2="110" y2="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4338CA"/>
+      <stop offset="1" stop-color="#DB2777"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#g)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="43" cy="45" r="14"/>
+    <path d="M54 56 88 90M80 82l9-9M88 90l7-7"/>
+    <circle cx="85" cy="83" r="14"/>
+    <path d="M74 72 40 38M48 46 38 36M40 38l-7 7"/>
+  </g>
+</svg>

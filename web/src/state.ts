@@ -6,6 +6,11 @@ import { syncHostTheme } from './harmonyInsets';
 import { initPush, closePush, cancelAllNativeReminders, syncMyNativeReminders } from './push';
 import type { Meta, User, Prefs, SystemSettings, NotificationItem, NotificationsPayload } from './types';
 
+// 客户端真实版本号：由 Vite 构建期注入（__LPN_VERSION__），
+// 各端（Web/桌面/鸿蒙）打包时从 release.json 读取，互不相同。
+// 服务器版本号则来自 GET /api/meta 的 serverVersion 字段，单独存储。
+export const clientVersion = __LPN_VERSION__;
+
 export const ACCENTS = [
   { name: 'Indigo', value: '#6366f1' },
   { name: 'Ocean', value: '#0ea5e9' },
@@ -240,6 +245,12 @@ export function refreshMeta(force = false): Promise<Meta | null> {
   const run = (async () => {
     try {
       const meta = await api<Meta>('/api/meta', { timeoutMs: 8000 });
+      // 服务器返回的 version 是服务器版本，存进 serverVersion；
+      // version 字段覆盖为客户端真实版本（__LPN_VERSION__，构建时注入），
+      // 这样 session.meta.version 的语义统一为「客户端版本」，
+      // session.meta.serverVersion 则是「服务器版本」。
+      meta.serverVersion = meta.serverVersion || meta.version;
+      meta.version = clientVersion;
       session.meta = meta;
       session.metaOk = true;
       // 站点名称、默认语言/主题/强调色随每次 meta 刷新生效（含管理员保存设置之后）
@@ -286,7 +297,9 @@ export async function bootstrap() {
 
   const meta = await refreshMeta();
   if (!meta) {
-    session.meta = { app: 'LongPasswordNote', version: '1.3.6', siteName: '龙密记', siteHeadline: '密码 · 笔记 · 记账，一处安心收纳', siteSubtitle: '', defaultLang: 'zh-CN', defaultTheme: 'system', defaultAccent: '#6366f1', allowRegistration: false, maintenance: false, sessionMinutes: 720, minPasswordLength: 8, demo: {} } as Meta;
+    // meta 接口失败时的兜底：version 用客户端真实版本（__LPN_VERSION__），
+    // serverVersion 拿不到留 undefined，等后续刷新再补
+    session.meta = { app: 'LongPasswordNote', version: clientVersion, siteName: '龙密记', siteHeadline: '密码 · 笔记 · 记账，一处安心收纳', siteSubtitle: '', defaultLang: 'zh-CN', defaultTheme: 'system', defaultAccent: '#6366f1', allowRegistration: false, maintenance: false, sessionMinutes: 720, minPasswordLength: 8, demo: {} } as Meta;
     applySiteMeta(session.meta);
   }
   applyAppearance();

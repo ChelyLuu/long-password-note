@@ -56,6 +56,12 @@ export default defineConfig({
     target: 'es2020',
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
+      // Tauri 插件由 Rust 运行时注入，Web/Harmony/H5 包不需要打包它们
+      external: [
+        '@tauri-apps/plugin-fs',
+        '@tauri-apps/plugin-shell',
+        '@tauri-apps/plugin-dialog'
+      ],
       output: {
         manualChunks: { vendor: ['vue'] }
       }

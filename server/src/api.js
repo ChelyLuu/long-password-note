@@ -532,8 +532,12 @@ export function createApi(store) {
   // ---------------- 元数据 / 认证 ----------------
   add('GET', '/meta', () => {
     const s = store.data.settings;
+    // version: 服务器自身版本（来自 core.js DEFAULT_SETTINGS，启动时同步）；
+    // serverVersion: 同值、显式命名，供前端区分为「服务器版本」，
+    // 前端 session.meta.version 会在收到 meta 后覆盖为客户端真实版本（__LPN_VERSION__），
+    // 以区分客户端版本（各端可能不同）与服务器版本（全局唯一）。
     return {
-      app: 'LongPasswordNote', version: s.version, siteName: s.siteName,
+      app: 'LongPasswordNote', version: s.version, serverVersion: s.version, siteName: s.siteName,
       siteHeadline: s.siteHeadline, siteSubtitle: s.siteSubtitle,
       defaultLang: s.defaultLang, defaultTheme: s.defaultTheme, defaultAccent: s.defaultAccent,
       allowRegistration: !!s.allowRegistration, maintenance: !!s.maintenance,
@@ -1382,6 +1386,24 @@ export function createApi(store) {
     }
     const [trendYear, trendMonth] = month.split('-').map(Number);
     const daysInMonth = new Date(trendYear, trendMonth, 0).getDate();
+    // 上一个完整月：用于环比（本月与上月均为完整自然月时最有意义）
+    const prevDate = new Date(trendYear, trendMonth - 1, 1);
+    const prevMonth = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+    const prevDays = new Date(trendYear, trendMonth - 1, 0).getDate();
+    const prevList = accountAll.filter((l) => String(l.date || '').startsWith(prevMonth));
+    const prevIncomeBase = prevList.filter((l) => l.type === 'income').reduce((s, l) => s + l.amount, 0);
+    const prevExpenseBase = prevList.filter((l) => l.type === 'expense').reduce((s, l) => s + l.amount, 0);
+    const prevTransferIn = account
+      ? prevList.filter((l) => l.type === 'transfer' && hitAccount(l.toAccountId, l.toAccount)).reduce((s, l) => s + l.amount, 0)
+      : 0;
+    const prevTransferOut = account
+      ? prevList.filter((l) => l.type === 'transfer' && hitAccount(l.accountId, l.account)).reduce((s, l) => s + l.amount, 0)
+      : 0;
+    const prevIncome = prevIncomeBase + prevTransferIn;
+    const prevExpense = prevExpenseBase + prevTransferOut;
+    const prevAvgDailyExpense = prevExpense / Math.max(prevDays, 1);
+    const prevBalance = round(opening); // 本月期初 = 上月期末累计结余
+    const prevAvgDailyIncome = prevIncome / Math.max(prevDays, 1);
     // 当月只画到今天（如今天 12/8，则只画 12/1–12/8）；历史月份画满整月；
     // 未来月份只画到已有记录的日期。X 轴刻度与数值标签的间隔由前端按点数与宽度动态抽稀。
     const currentMonth = todayKey.slice(0, 7);
@@ -1410,7 +1432,12 @@ export function createApi(store) {
       transferIn: round(transferIn), transferOut: round(transferOut),
       count: list.length,
       byCategory: Object.entries(byCategory).map(([name, value]) => ({ name, value: round(value) })).sort((a, b) => b.value - a.value),
-      categories: LEDGER_CATEGORIES, trend, monthTrend
+      categories: LEDGER_CATEGORIES, trend, monthTrend,
+      // 上月对比（环比）：用于前端统计卡右上角标签
+      prevMonth, prevDays,
+      prevIncome: round(prevIncome), prevExpense: round(prevExpense),
+      prevBalance, prevAvgDailyExpense: round(prevAvgDailyExpense),
+      prevAvgDailyIncome: round(prevAvgDailyIncome)
     };
   });
   // 月度报表：在 summary 口径上补收入分类、账户收支、Top 记录、环比与极值

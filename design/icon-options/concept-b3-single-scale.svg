@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="单鳞密钥盾">
+  <defs>
+    <linearGradient id="g" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4338CA"/>
+      <stop offset=".48" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#DB2777"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 12 104 26v37c0 25-17 40-40 51-23-11-40-26-40-51V26z" fill="url(#g)" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M64 30c20 0 34 14 34 32 0 20-16 34-34 44-18-10-34-24-34-44 0-18 14-32 34-32z" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" opacity=".96"/>
+  <path d="M47 56q9 9 17 0t17 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/>
+  <circle cx="64" cy="86" r="5.5" fill="#fff"/>
+  <path d="M61.4 87.5h5.2l1.3 8.5h-7.8z" fill="#fff"/>
+</svg>

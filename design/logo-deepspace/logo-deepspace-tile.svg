@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024" role="img" aria-label="龙密记 Logo 深空蓝 带圆角玻璃底">
+  <defs>
+    <linearGradient id="bgT" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#7C3AED"/>
+    </linearGradient>
+    <linearGradient id="deepT" x1="128" y1="160" x2="128" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".35"/>
+    </linearGradient>
+    <radialGradient id="shineT" cx=".24" cy=".12" r=".68">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sweepT" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".4" stop-color="#fff" stop-opacity=".2"/>
+      <stop offset=".55" stop-color="#fff" stop-opacity=".04"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="edgeT" x1="40" y1="12" x2="220" y2="246" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".98"/>
+      <stop offset=".32" stop-color="#fff" stop-opacity=".4"/>
+      <stop offset=".6" stop-color="#fff" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".85"/>
+    </linearGradient>
+    <clipPath id="clipT"><rect width="256" height="256" rx="58"/></clipPath>
+
+    <linearGradient id="base" x1="46" y1="24" x2="210" y2="232" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4FD2FF"/>
+      <stop offset=".5" stop-color="#4F46E5"/>
+      <stop offset="1" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="deep" x1="128" y1="104" x2="128" y2="236" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0A1030" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0A1030" stop-opacity=".55"/>
+    </linearGradient>
+    <linearGradient id="spec" x1="66" y1="24" x2="150" y2="156" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/>
+      <stop offset=".45" stop-color="#fff" stop-opacity=".13"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sweep" x1="30" y1="30" x2="215" y2="215" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".42" stop-color="#fff" stop-opacity=".22"/>
+      <stop offset=".58" stop-color="#fff" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="58" y1="18" x2="200" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".95"/>
+      <stop offset=".35" stop-color="#fff" stop-opacity=".38"/>
+      <stop offset=".62" stop-color="#fff" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".8"/>
+    </linearGradient>
+    <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <rect width="256" height="256" fill="#fff"/>
+      <path d="M88 104 C104 93 116 88 128 88 C140 88 152 93 168 104" fill="none" stroke="#666" stroke-width="13" stroke-linecap="round"/>
+      <path d="M98 132 C109 124 119 121 128 121 C137 121 147 124 158 132" fill="none" stroke="#B3B3B3" stroke-width="11" stroke-linecap="round"/>
+      <path fill="#000" d="M128 156 A16 16 0 1 0 128 188 A16 16 0 1 0 128 156 Z"/>
+      <path fill="#000" d="M128 183 C124 189 117 196 117 202 C117 205 120 208 124 208 H132 C136 208 139 205 139 202 C139 196 132 189 128 183 Z"/>
+    </mask>
+    <clipPath id="clip"><path d="M128 22 C160 36 190 48 214 56 V124 C214 182 174 218 128 236 C82 218 42 182 42 124 V56 C66 48 96 36 128 22 Z"/></clipPath>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="soft2" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.2"/></filter>
+  </defs>
+
+  <rect width="256" height="256" rx="58" fill="url(#bgT)"/>
+  <g clip-path="url(#clipT)">
+    <rect width="256" height="256" fill="url(#deepT)"/>
+    <rect width="256" height="256" fill="url(#shineT)"/>
+    <path d="M-20 80 L110 -20 L300 200 L180 290 Z" fill="url(#sweepT)"/>
+  </g>
+  <rect x="4" y="4" width="248" height="248" rx="54" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1.6"/>
+  <rect x="1.5" y="1.5" width="253" height="253" rx="56.5" fill="none" stroke="url(#edgeT)" stroke-width="3" stroke-linejoin="round"/>
+
+  <g transform="translate(19.2 19.2) scale(.85)">
+    <g mask="url(#cut)">
+      <path d="M128 22 C160 36 190 48 214 56 V124 C214 182 174 218 128 236 C82 218 42 182 42 124 V56 C66 48 96 36 128 22 Z" fill="url(#base)"/>
+      <path d="M128 22 C160 36 190 48 214 56 V124 C214 182 174 218 128 236 C82 218 42 182 42 124 V56 C66 48 96 36 128 22 Z" fill="url(#deep)"/>
+      <g clip-path="url(#clip)">
+        <path d="M-10 66 L96 -14 L286 176 L190 246 Z" fill="url(#sweep)"/>
+      </g>
+      <path d="M128 22 C160 36 190 48 214 56 V124 C214 182 174 218 128 236 C82 218 42 182 42 124 V56 C66 48 96 36 128 22 Z" fill="url(#spec)"/>
+      <path d="M128 40 C156 52 182 62 202 69 V123 C202 174 168 205 128 221 C88 205 54 174 54 123 V69 C74 62 100 52 128 40 Z" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="7" filter="url(#soft)"/>
+    </g>
+    <g clip-path="url(#clip)">
+      <path d="M76 176 C94 202 111 217 128 225 C145 217 162 202 180 176" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round" filter="url(#soft2)"/>
+      <ellipse cx="86" cy="46" rx="17" ry="8" fill="#fff" opacity=".5" filter="url(#soft)" transform="rotate(-24 86 46)"/>
+    </g>
+    <path d="M128 40 C156 52 182 62 202 69 V123 C202 174 168 205 128 221 C88 205 54 174 54 123 V69 C74 62 100 52 128 40 Z" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.6"/>
+    <path d="M128 22 C160 36 190 48 214 56 V124 C214 182 174 218 128 236 C82 218 42 182 42 124 V56 C66 48 96 36 128 22 Z" fill="none" stroke="url(#edge)" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+</svg>
