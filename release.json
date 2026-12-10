@@ -9,7 +9,7 @@
     "windows-x64-setup": "https://github.com/ChelyLuu/long-password-note/releases/download/v1.3.7/LongPasswordNote_1.3.7_x64-setup.exe",
     "windows-x64-msi": "https://github.com/ChelyLuu/long-password-note/releases/download/v1.3.7/LongPasswordNote_1.3.7_x64.msi",
     "portable": "https://github.com/ChelyLuu/long-password-note/releases/download/v1.3.7/long-password-note.exe",
-    "harmony-app": "",
+    "harmony-app": "https://github.com/ChelyLuu/long-password-note/releases/download/v1.3.7/long-password-note-1.3.7.app",
     "fnos-fpk": "https://github.com/ChelyLuu/long-password-note/releases/download/v1.3.7/long-password-note-1.3.7.fpk"
   }
 }
